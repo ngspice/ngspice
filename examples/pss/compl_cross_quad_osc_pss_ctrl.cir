@@ -37,7 +37,7 @@ plot i1
 reset
 pss 400e6 2u 1 1024 10 10 5e-3 uic
 set xbrushwidth=3
-plot i1
+plot mag(i1) arrowplot
 .endc
 
 .end
