@@ -210,7 +210,11 @@ NOISEan(CKTcircuit* ckt, int restart)
         } // end of no XSPICE event-driven instances
 
         /* Patch to noisean.c by Richard D. McRoberts. */
-        ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITSMSIG;
+        /* MODEACNOISE as well: this final small-signal load belongs to the
+           noise analysis, so that analysis("noise") is true in the eval
+           whose jacobian and noise densities the noise sweep uses */
+        ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCOP |
+                       MODEINITSMSIG | MODEACNOISE;
         error = CKTload(ckt);
         if (error) return(error);
 
@@ -405,7 +409,9 @@ NOISEan(CKTcircuit* ckt, int restart)
                 CKTncDump(ckt);
                 return(error);
             }
-            ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITSMSIG;
+            /* MODEACNOISE as well, see above */
+            ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCOP |
+                           MODEINITSMSIG | MODEACNOISE;
             error = CKTload(ckt);
             if (error) return(error);
 
