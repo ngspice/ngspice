@@ -140,7 +140,11 @@ NOISEsp (CKTcircuit *ckt, int restart)
         if (error) return(error);
 
         /* Patch to noisean.c by Richard D. McRoberts. */
-        ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCOP | MODEINITSMSIG;
+        /* MODEACNOISE as well: this final small-signal load belongs to the
+           noise analysis, so that analysis("noise") is true in the eval
+           whose jacobian and noise densities the noise sweep uses */
+        ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCOP |
+                       MODEINITSMSIG | MODEACNOISE;
         error = CKTload(ckt);
         if(error) return(error);
 
