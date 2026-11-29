@@ -380,7 +380,7 @@ fn split_positional(rest: &str) -> (Vec<String>, &str) {
 
 /// Split on whitespace while keeping a quoted (`'...'`, `"..."`) or braced
 /// (`{...}`) expression as ONE token even when it contains spaces. A behavioral
-/// value like `'max(min(a,b), c)'` (commercial resistor models) must survive as a
+/// value like `'max(min(a,b), c)'` (vendor resistor models) must survive as a
 /// single positional token; plain `split_whitespace()` shatters it at the first
 /// embedded space, truncating the equation. Bare parens are deliberately NOT
 /// tracked, so `POLY( 2 )` and similar still split exactly as before.
@@ -718,8 +718,8 @@ pub struct SubcktExpander {
     /// GLOBAL statistical params: top-level `.param`s whose value is (transitively)
     /// a statistical draw AND which are referenced by at least one OTHER top-level
     /// `.param`. These represent a SHARED process draw (one per MC run, common to
-    /// every device) — e.g. commercial's `random1_res -> par1_res_rpo -> a1_disres_rpo`
-    /// feeding `r_rnodwo_m`. They must NOT be inlined per instance (that gives each
+    /// every device) — e.g. the vendor's `random1_res -> par1_res_rpo -> a1_disres_rpo`
+    /// feeding `r_res_m`. They must NOT be inlined per instance (that gives each
     /// device its own draw -> global variation becomes uncorrelated). Instead they
     /// are emitted ONCE as shared `.param` cards and referenced by NAME everywhere,
     /// so ngspice draws each once and all instances share it. A draw consumed only
@@ -1047,7 +1047,7 @@ impl SubcktExpander {
     /// if it is genuinely runtime (`has_runtime`) OR if it references a GLOBAL-shared
     /// param by NAME — that name is a deferred shared draw whose value is NOT the
     /// nominal. Without the second clause, a top-level computed param like
-    /// `r_rnodwo_m = 131 + 6.5752*a1_disres_rpo` (where `a1_disres_rpo` is now a
+    /// `r_res_m = 131 + 6.5752*a1_disres_rpo` (where `a1_disres_rpo` is now a
     /// by-name global reference) folds to 131, collapsing the global process
     /// variation to zero.
     fn sym_keeps(&self, s: &str) -> bool {
@@ -4416,21 +4416,26 @@ mod tests {
     /// parenthesized so it reads `... + (-(agauss(...)))`.
     #[test]
     fn no_binop_followed_by_unary_sign() {
-        // vth0 = base + (a NEGATED statistical draw): 0.5 + -(dvth)
+        // r = base + (a NEGATED statistical draw): 0.5 + -(dvth).  The draw
+        // is used directly inside a subckt, where it is still written out
+        // at the place of use.  (On a top-level card it is referred to by
+        // name since the draws are shared across instances, and the sign
+        // stays with the `.param`.)
         let lines = vec![
             ll("* t"),
             ll(".param dvth=-agauss(0,0.01,3)"),
-            ll(".param vm='0.5+dvth'"),
-            ll(".model nch nmos (vth0=vm)"),
-            ll("m1 d g s b nch"),
+            ll(".subckt dev a b"),
+            ll("r1 a b r='0.5+dvth'"),
+            ll(".ends"),
+            ll("x1 1 0 dev"),
         ];
         let out = SubcktExpander::new(&lines).expand();
-        let m = out.cards.iter().find(|c| c.starts_with(".model nch")).unwrap();
-        assert!(m.contains("agauss("), "statistical draw folded away: {m}");
-        assert!(!m.contains("+-"), "emitted binop-then-unary-sign `+-`: {m}");
-        assert!(!m.contains("--"), "emitted `--`: {m}");
+        let r = out.cards.iter().find(|c| c.contains("r1")).unwrap();
+        assert!(r.contains("agauss("), "statistical draw folded away: {r}");
+        assert!(!r.contains("+-"), "emitted binop-then-unary-sign `+-`: {r}");
+        assert!(!r.contains("--"), "emitted `--`: {r}");
         // sanity: the sign survives, just parenthesized
-        assert!(m.contains("(-("), "expected parenthesized unary sign: {m}");
+        assert!(r.contains("(-("), "expected parenthesized unary sign: {r}");
     }
 
     /// String / keyword / version model-parameter values are literals kept

@@ -25,13 +25,13 @@ disk-speed contest.
 
     deck            old (s)     ngparse (s)     speedup
     ----            -------     -----------     -------
-    foundry_b         1149.31          2.18         527x      <-- 14LPU PDK
+    foundry_b         1149.31          2.18         527x      <-- 14nm FinFET PDK
     foundry_a            32.84          0.58          57x
     foundry_a             4.85          0.28          17x
     bandgap            2.74          0.88           3x       (SMIC 90nm)
     foundry_a            37.18         15.87           2x
 
-The foundry_b 14LPU deck is the headline: ~19 minutes of model-load collapses to
+The 14nm FinFET deck is the headline: ~19 minutes of model-load collapses to
 ~2 seconds — a 527x reduction — with bit-identical downstream behavior. The
 smaller nodes gain less in absolute terms because their load was already short;
 the win scales with how much .lib/.inc/.subckt text the deck drags in.

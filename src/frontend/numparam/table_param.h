@@ -1,7 +1,7 @@
 /*
  * HSPICE table_param() implementation.
  *
- * Foundry PDKs (foundry_b 14LPU, foundry_a, GF) use HSPICE's table_param()
+ * Foundry PDKs (14nm FinFET, foundry_a, 55nm BCD) use HSPICE's table_param()
  * extensively for table-file-based parameter lookup — self-heating
  * thermal resistance, RF parasitics, etc.  foundry_b's TT corner alone
  * references it ~1300 times.

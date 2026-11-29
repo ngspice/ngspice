@@ -305,7 +305,7 @@ INPgetModBin(CKTcircuit *ckt, char *name, INPmodel **model, INPtables *tab, char
 
     *model = NULL;
 
-    /* Read L (required) and W (optional).  FinFET PDKs (foundry_b 14LPU
+    /* Read L (required) and W (optional).  FinFET PDKs (14nm FinFET
      * et al.) have no W on the instance line — only `l=` and
      * `nfin=` — and their `.model` cards bin on `lmin/lmax/nfinmin/
      * nfinmax`, not on W.  Previously this function bailed out as

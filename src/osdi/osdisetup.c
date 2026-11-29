@@ -343,13 +343,13 @@ int OSDIsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt,
      * ranges and would otherwise reject the `0` placeholders that
      * osdi_defer_preprocess_line writes onto deferred-param slots.
      *
-     * Per-model default L: BSIM-CMG/foundry_b 14LPU expressions look like
+     * Per-model default L: BSIM-CMG/14nm FinFET expressions look like
      *   vsat1 = '((l==0.014e-6)*X + (l==0.016e-6)*Y) * ...'
      * For these to evaluate to a NON-ZERO valid value at pre-eval time
      * (so setup_model accepts), the chosen L must satisfy at least one
      * of the `(l==...)` checks.  Read the model's lmin/lmax (already
      * populated by the .model parse) and pick the midpoint.  foundry_b's
-     * 14LPU nfet.0 has lmin=10nm, lmax=18nm → midpoint=14nm, exactly
+     * 14nm FinFET nfet.0 has lmin=10nm, lmax=18nm → midpoint=14nm, exactly
      * the L the expression looks for.  For models without lmin/lmax,
      * fall back to 30nm (the original constant default). */
     if (osdi_defer_has(gen_model->GENmodName)) {

@@ -165,7 +165,7 @@ WHY:
   `NGHASHPTR fcn_hash` field to `struct function_env`, with
   find_function/add_function/new_function_env/delete_function_env updated to
   hash-lookup `.func` names in O(1) instead of a linear scan; comments explain
-  foundry PDKs register hundreds-to-thousands of .funcs (BCD 14LPU ~1300)
+  foundry PDKs register hundreds-to-thousands of .funcs (14nm FinFET ~1300)
   and find_function runs once per `(` per line, so the old scan was billions of
   strcmp (STEP 14). (2) inp_sort_params' two nested O(N^2) loops (duplicate
   detection and dependency scan) were rewritten around a single name->(i+1) hash
@@ -192,7 +192,7 @@ WHY:
   rule is kept outside HS mode. (8) The single-to-brace quote conversion now
   skips `.del`, `.include`, and `.inc ` lines (which take literal file paths),
   matching the existing `.lib` skip, to avoid handing paths to numparam as
-  expressions (STEP 24, observed on foundry_c bcd55 .alter decks).
+  expressions (STEP 24, observed on 55nm BCD .alter decks).
 
 CHANGE:
 @@ -1072,9 +1080,22 @@
@@ -348,7 +348,7 @@ CHANGE:
 +     *     scanning every other param's expression for occurrences of each
 +     *     param's name
 +     * Both passes are now O(N) + O(total expression chars), enabling real
-+     * PDK use (BCD 14LPU's TT corner had N~2700 per subckt, called
++     * PDK use (14nm FinFET's TT corner had N~2700 per subckt, called
 +     * ~500 times, totalling many billions of ops in the old code).
 +     *
 +     * Encoding: hash stores `(void *)(intptr_t)(i + 1)` so that the NULL
@@ -662,7 +662,7 @@ CHANGE:
 +                 * `vec`, `min`, `max`, `pow`, `table_param`).  Only treat
 +                 * it as a function call if it's followed by `(` (after
 +                 * optional whitespace).  Otherwise fall back to treating
-+                 * it as a parameter name — foundry decks (foundry_c bcd55
++                 * it as a parameter name — foundry decks (55nm BCD
 +                 * diode_rr.inc) use `var` as a subckt parameter, and
 +                 * shadowing it with the built-in function broke
 +                 * `vrb='var'` and similar chains. */
@@ -2050,7 +2050,7 @@ CHANGE:
 -    /* read W and L. If not on the instance line, leave */
 -    if (!parse_line(line, instance_tokens, 2, parse_values, parse_found))
 -        return NULL;
-+    /* Read L (required) and W (optional).  FinFET PDKs (BCD 14LPU
++    /* Read L (required) and W (optional).  FinFET PDKs (14nm FinFET
 +     * et al.) have no W on the instance line — only `l=` and
 +     * `nfin=` — and their `.model` cards bin on `lmin/lmax/nfinmin/
 +     * nfinmax`, not on W.  Previously this function bailed out as

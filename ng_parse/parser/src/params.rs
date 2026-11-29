@@ -207,6 +207,13 @@ pub(crate) fn parse_assignments(rest: &str) -> Vec<Assign> {
                 // every term after the first. A following `name=value` starts
                 // with an identifier, never an operator, so it still ends the
                 // value.
+                //
+                // Nor does it end before a number: a vector-valued model
+                // parameter lists its values with spaces, `.model pline cpl
+                // r=0.2 0 0.2 l=...` (coupled lines), and cutting it at the
+                // first space dropped the rest of the card, since the `0` that
+                // followed is no `name=`.  A name never starts with a digit, so
+                // that cannot swallow the next parameter.
                 let is_op = |c: u8| matches!(c, b'+' | b'-' | b'*' | b'/' | b'^' | b'?' | b':' | b'<' | b'>' | b'&' | b'|' | b'%');
                 let start = i;
                 let mut depth = 0;
@@ -226,6 +233,8 @@ pub(crate) fn parse_assignments(rest: &str) -> Vec<Assign> {
                             && (is_op(before)
                                 || matches!(before, b'=' | b'!')
                                 || is_op(b[next])
+                                || b[next].is_ascii_digit()
+                                || (b[next] == b'.' && next + 1 < b.len() && b[next + 1].is_ascii_digit())
                                 || (matches!(b[next], b'=' | b'!')
                                     && next + 1 < b.len()
                                     && b[next + 1] == b'='));
@@ -521,6 +530,21 @@ mod tests {
 
     fn lines(src: &str) -> Vec<LogicalLine> {
         crate::reader::logical_lines(src, Arc::from("t"))
+    }
+
+    #[test]
+    fn vector_values_stay_whole() {
+        let a = parse_assignments("r=0.2 0 0.2 l=9.13e-9 3.3e-9 9.13e-9 g=0 0 0 length=24");
+        let v: Vec<(String, String)> = a.into_iter().map(|a| (a.name, a.rhs)).collect();
+        assert_eq!(
+            v,
+            vec![
+                ("r".to_string(), "0.2 0 0.2".to_string()),
+                ("l".to_string(), "9.13e-9 3.3e-9 9.13e-9".to_string()),
+                ("g".to_string(), "0 0 0".to_string()),
+                ("length".to_string(), "24".to_string()),
+            ]
+        );
     }
 
     #[test]

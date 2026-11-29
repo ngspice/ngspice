@@ -2,7 +2,7 @@
  * ngparse glue — use the ngparse Rust parser for deck expansion.
  *
  * ngparse replaces the slow part of the frontend: .lib/.inc section extraction,
- * numparam substitution and .subckt expansion.  On the foundry_b 14LPU PDK deck
+ * numparam substitution and .subckt expansion.  On the 14nm FinFET PDK deck
  * that takes model load from 15m27s to ~2s.
  *
  * The glue is deliberately shallow.  ngparse expands the top deck into a flat,

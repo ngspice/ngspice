@@ -442,7 +442,7 @@ inp_subcktexpand(struct card *deck) {
      * name (typically the 5th token, after the 4 node terminals) names
      * the type.  ngspice's subckt expander only handles the .subckt
      * case; if no .subckt matches, we'd error here.  But foundry PDKs
-     * (foundry_b 14LPU, foundry_a, GF) routinely embed VA-module diagnostic
+     * (14nm FinFET, foundry_a, 55nm BCD) routinely embed VA-module diagnostic
      * instances like `xesd_monitor d g s b esd_nfet_monitor ...`
      * inside their FET subckts, expecting HSPICE-style dispatch.
      *
