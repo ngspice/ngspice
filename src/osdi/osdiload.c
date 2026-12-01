@@ -374,7 +374,17 @@ static void sanitize_jacobian(CKTcircuit *ckt, void *inst,
   double **jptr =
       (double **)(((char *)inst) + descr->jacobian_ptr_resist_offset);
   bool is_tran = (ckt->CKTmode & MODETRAN) != 0;
+  uint32_t *node_mapping =
+      (uint32_t *)(((char *)inst) + descr->node_mapping_offset);
   for (uint32_t i = 0; i < descr->num_jacobian_entries; i++) {
+    /* An entry in the row or column of ground (a node collapsed into
+       it, such as the thermal node with self-heating off) is not part
+       of the matrix: its pointer is the sparse package's trash slot,
+       which every such entry of every device adds into.  What it holds
+       says nothing about this device. */
+    if (node_mapping[descr->jacobian_entries[i].nodes.node_1] == 0 ||
+        node_mapping[descr->jacobian_entries[i].nodes.node_2] == 0)
+      continue;
     bool is_diag = (descr->jacobian_entries[i].nodes.node_1 ==
                     descr->jacobian_entries[i].nodes.node_2);
     /* During transient, load_jacobian_tran folds the reactive Jacobian into

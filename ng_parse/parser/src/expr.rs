@@ -662,8 +662,15 @@ pub fn eval_builtin(name: &str, a: &[f64]) -> Option<Result<f64, EvalError>> {
         "ceil" => one(f64::ceil),
         "floor" => one(f64::floor),
         "sgn" | "sign" => one(|x| if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { 0.0 }),
-        "pow" | "pwr" => {
-            if a.len() == 2 { Some(Ok(a[0].powf(a[1]))) }
+        "pow" => {
+            if a.len() == 2 { Some(Ok(pow(a[0], a[1]))) }
+            else { Some(Err(EvalError::Arity { func: n, got: a.len() })) }
+        }
+        // pwr keeps the sign of its base: sign(x)*|x|^y. A plain x^y is NaN
+        // for any negative base, even one that is only rounding noise about
+        // zero, and the NaN then lands in a model card.
+        "pwr" => {
+            if a.len() == 2 { Some(Ok(a[0].signum() * a[0].abs().powf(a[1]))) }
             else { Some(Err(EvalError::Arity { func: n, got: a.len() })) }
         }
         "min" => {
@@ -730,7 +737,7 @@ pub fn eval(e: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
                 BinOp::Mul => a * b,
                 BinOp::Div => a / b,
                 BinOp::Rem => a % b,
-                BinOp::Pow => a.powf(b),
+                BinOp::Pow => pow(a, b),
                 BinOp::Eq => from_bool(a == b),
                 BinOp::Ne => from_bool(a != b),
                 BinOp::Lt => from_bool(a < b),
@@ -766,6 +773,12 @@ pub fn eval(e: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
             }
         }
     }
+}
+
+/// `pow(x, y)` and `x**y`. A negative base takes the exponent rounded to an
+/// integer, as HSPICE does, rather than giving NaN.
+fn pow(x: f64, y: f64) -> f64 {
+    if x < 0.0 { x.powf(y.round()) } else { x.powf(y) }
 }
 
 #[cfg(test)]
@@ -828,6 +841,18 @@ mod tests {
         let map = vars.iter().map(|(k, v)| (k.to_string(), *v)).collect();
         let env = MapEnv(map);
         eval(&parse(s).unwrap(), &env).unwrap()
+    }
+
+    #[test]
+    fn powers_of_a_negative_base_are_not_nan() {
+        // pwr: sign(x)*|x|^y, also for a base that is rounding noise below zero.
+        assert_eq!(ev("pwr(-8, 1/3)", &[]), -2.0);
+        assert_eq!(ev("pwr(4, 0.5)", &[]), 2.0);
+        assert!(ev("pwr(-2.7e-27, 0.97)", &[]) <= 0.0);
+        // pow and **: the exponent is rounded to an integer for a negative base.
+        assert_eq!(ev("pow(-2, 2.9)", &[]), -8.0);
+        assert_eq!(ev("(-2)**2", &[]), 4.0);
+        assert_eq!(ev("pow(2, 0.5)", &[]), 2f64.sqrt());
     }
 
     #[test]
