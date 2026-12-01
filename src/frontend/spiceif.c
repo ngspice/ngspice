@@ -470,6 +470,16 @@ if_option(CKTcircuit *ckt, char *name, enum cp_types type, void *value)
     } else if (eq(name, "nomod")) {
         ft_nomod = TRUE;
         return 0;
+    } else if (eq(name, "numdgt")) {
+        /* .options numdgt=n from the netlist: set the front-end
+           print precision, as 'option numdgt=n' does via cp_usrset() */
+        if (type == CP_NUM)
+            cp_numdgt = *(int *) value;
+        else if (type == CP_REAL)
+            cp_numdgt = (int) floor(*(double *) value + 0.5);
+        else
+            fprintf(cp_err, "Bad 'numdgt' \"%s\"\n", name);
+        return 0;
     }
 
     which = ft_find_analysis("options");
