@@ -496,8 +496,18 @@ extern int QPACsweep(CKTcircuit *, int stepType, int np, double fstart, double f
 extern int QPnoiseSweep(CKTcircuit *, int outNode, int stepType, int np, double fstart, double fstop, double *freqs, double *data); /* E-142 */
 extern int QPXFsweep(CKTcircuit *, int outNode, int stepType, int np, double fstart, double fstop, double *freqs, double *data); /* E-142 */
 extern int QPnoiseAnalyze(CKTcircuit *, int outNode, double f_in, int cyclo, int verbose); /* E-138 / -139 */
-extern int HBOSCanalyze(CKTcircuit *, int oscNode, int K, int P, double f0seed, double ampseed, int maxiter, double tol, int verbose); /* E-140 */
-extern int PhaseNoiseAnalyze(CKTcircuit *, double fstart, double fstop, int npts, int verbose); /* E-140 */
+extern int HBOSCanalyze(CKTcircuit *, int oscNode, int K, int P, double f0seed, double ampseed, int maxiter, double tol, int verbose, struct hbspectrum *out); /* E-140; E-487 out */
+/* Enhancement-487: the phase-noise sweep hands its curve back the same way
+   HBanalyze hands back a spectrum, so `com_phasenoise` can publish it as nutmeg
+   vectors instead of only printing a table. Ownership of foff/ldbc passes to the
+   caller; pass NULL for the old printed-table-only behaviour. */
+struct pnspectrum {
+    int     n;          /* number of offset points */
+    double  f0;         /* carrier frequency (Hz) */
+    double *foff;       /* [n] offset frequency (Hz) */
+    double *ldbc;       /* [n] L(df) in dBc/Hz */
+};
+extern int PhaseNoiseAnalyze(CKTcircuit *, double fstart, double fstop, int npts, int verbose, struct pnspectrum *out); /* E-140; E-487 out */
 
 #endif
 
