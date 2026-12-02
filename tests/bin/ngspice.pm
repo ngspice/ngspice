@@ -6,6 +6,8 @@
 #
 # Rel   Date         Who               Comments
 # ===   ==========   ===============   ========
+# 1.9   12/02/2026   Dietmar Warning   qaSpec simulatorOptions override or extend the
+#                                      default simulator options
 # 1.8   12/02/2026   Dietmar Warning   dummy first point for DC bias sweeps, simulator
 #                                      options for the CMC default tolerances
 # 1.7   11/30/2026   Dietmar Warning   stop with error message if the osdiFile is
@@ -42,6 +44,25 @@ my $osdiFileChecked=0;
 #   Search order as in ngspice: absolute path, $NGSPICE_OSDI_DIR,
 #   current directory, directory of the ngspice executable.
 #
+
+#
+#   Merge the default simulator options with the qaSpec simulatorOptions:
+#   a value given in the qaSpec replaces the default, other options and
+#   flags (without "=") are appended.
+#
+
+sub simulatorOptions {
+    my($defaults)=@_;
+    my(@Name,%Value,$arg,$name,$value);
+    foreach $arg (split(/\s+/,$defaults),
+                  defined($main::simulatorOptions)?split(/\s+/,$main::simulatorOptions):()) {
+        next if ($arg eq "");
+        ($name,$value)=split(/=/,$arg,2);
+        push(@Name,lc($name)) if (!exists($Value{lc($name)}));
+        $Value{lc($name)}=$value;
+    }
+    return(join(" ",map {defined($Value{$_})?"$_=$Value{$_}":$_} @Name));
+}
 
 sub checkOsdiFile {
     my($file)=@_;
@@ -619,7 +640,7 @@ sub generateCommonNetlistInfo {
         }
     }
     foreach $pin (@main::Pin) {push(@Pin_x,"${pin}_x")}
-    print OF ".options temp=$temperature gmin=1e-30 abstol=1e-15 vntol=1e-8 reltol=1e-6";
+    print OF ".options temp=$temperature ".&simulatorOptions("gmin=1e-30 abstol=1e-15 vntol=1e-8 reltol=1e-6");
     print OF ".option numdgt=8";
     if ($variant=~/^scale$/) {
         die("ERROR: there is no scale or shrink option for ngspice, stopped");
