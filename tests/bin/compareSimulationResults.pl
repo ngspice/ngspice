@@ -8,6 +8,8 @@ eval 'exec perl -S -x -w $0 ${1+"$@"}'
 #  Rel  Date            Who             Comments
 # ====  ==========      =============   ========
 #  1.0  04/13/06        Colin McAndrew  Initial version
+#       11/30/26        Dietmar Warning Strip leading/trailing white space (CR of DOS files),
+#                                       missing parenthesis in non-numeric message
 #
 
 sub usage() {
@@ -180,10 +182,10 @@ sub compareResults {
     my(@RefRes,@SimRes,@ColNames,$matchType,$mag,$lo,$hi);
 
     return("ERROR: cannot open file $refFile") if (!open(IF,"$refFile"));
-    while (<IF>) {chomp;push(@Ref,$_)}
+    while (<IF>) {s/^\s+//;s/\s+$//;push(@Ref,$_)} # also removes CR of DOS line ends
     close(IF);
     return("ERROR: cannot open file $simFile") if (!open(IF,"$simFile"));
-    while (<IF>) {chomp;push(@Sim,$_)}
+    while (<IF>) {s/^\s+//;s/\s+$//;push(@Sim,$_)}
     close(IF);
     if ($main::verbose && $#Ref != $#Sim) {print STDERR "Reference points: $#Ref\nSimulated points: $#Sim"}
     return("FAIL        (probably from some simulation failure)") if ($#Ref != $#Sim || $#Sim<1);
@@ -198,7 +200,7 @@ sub compareResults {
         return("FAIL        (number of quantities simulated are different)") if ($#RefRes != $#SimRes);
         for ($i=1;$i<=$#RefRes;++$i) { # ignore first column, this is the sweep variable
             if ($RefRes[$i] !~ /^$main::number$/ || $SimRes[$i] !~ /^$main::number$/) {
-                return("FAIL        (non-numeric results");
+                return("FAIL        (non-numeric results)");
             }
             next if ($RefRes[$i] == $SimRes[$i]);
             $matchType=1 if ($matchType<1);
