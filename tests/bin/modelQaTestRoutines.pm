@@ -6,6 +6,11 @@
 #
 #  Rel  Date            Who             Comments
 # ====  ==========      =============   ========
+#       12/01/26        Dietmar Warning tolerance directive per analysis type (dc, ac, noise)
+#       11/30/26        Dietmar Warning tolerance directive (setup and per test),
+#                                       checks for missing output pins, V(n1,n2) for
+#                                       all biases, floating pin check, hspice/ads
+#                                       AC point count fixed
 #  1.4                  Colin McAndrew  Q added as AC output option
 #                                       Unused AC simulations skipped
 #  1.2  06/30/06        Colin McAndrew  Floating node support added
@@ -28,7 +33,8 @@ sub processSetup {
 
     undef(%main::isLinearScale);
     undef(%main::isAreaScale);
-    undef(%main::DefaultTemperature);
+    undef(@main::DefaultTemperature);
+    undef(%main::DefaultTolerance);
     $main::doMfactorTest=0;
     $main::doScaleTest  =0;
     $main::doShrinkTest =0;
@@ -49,6 +55,10 @@ sub processSetup {
             if (! -f $main::verilogaFile) {
                 die("ERROR: cannot find file $main::verilogaFile, stopped");
             }
+            next;
+        }
+        if (s/^osdiFile\s+//i) {
+            $main::osdiFile=$_; # existence is checked by the simulator module
             next;
         }
         if (s/^(pins|terminals)\s+//i) {
@@ -121,6 +131,10 @@ sub processSetup {
             foreach (@Field[1..$#Field]) {
                 $main::isGeneralFloatingPin{$_}=1;
             }
+            next;
+        }
+        if (s/^tolerance\s+//i) {
+            &parseTolerance($_,\%main::DefaultTolerance);
             next;
         }
         die("ERROR: unknown setup directive $Field[0], stopped");
@@ -209,6 +223,7 @@ sub processTestSpec {
     undef(%isAnalysisPin);
     undef(@main::Temperature);
     undef(%main::referencePinFor);
+    undef(%main::Tolerance);
     foreach $pin (@main::Pin) {
         $main::needAcStimulusFor{$pin}=0;
     }
@@ -220,6 +235,9 @@ sub processTestSpec {
                 if ($Field[$i] =~ /^[IV]$/) {
                     $main::outputDc=1;
                     ++$i;
+                    if (!defined($Field[$i])) {
+                        die("ERROR: no pin listed for DC output, stopped");
+                    }
                     if (!$main::isPin{$Field[$i]}) {
                         die("ERROR: pin $Field[$i] listed for DC output is not a specified pin, stopped");
                     }
@@ -229,12 +247,18 @@ sub processTestSpec {
                     $main::outputAc=1;
                     push(@main::Outputs,lc($Field[$i]));
                     ++$i;
+                    if (!defined($Field[$i])) {
+                        die("ERROR: no measure pin listed for AC output, stopped");
+                    }
                     if (!$main::isPin{$Field[$i]}) {
                         die("ERROR: pin $Field[$i] listed for AC output is not a specified pin, stopped");
                     }
                     $main::Outputs[$#main::Outputs].=" $Field[$i]";
                     $isAnalysisPin{$Field[$i]}=1;
                     ++$i;
+                    if (!defined($Field[$i])) {
+                        die("ERROR: no force pin listed for AC output, stopped");
+                    }
                     if (!$main::isPin{$Field[$i]}) {
                         die("ERROR: pin $Field[$i] listed for AC output is not a specified pin, stopped");
                     }
@@ -247,6 +271,9 @@ sub processTestSpec {
                     $main::outputNoise=1;
                     ++$i;
                     $noi1 = $Field[$i];
+                    if (!defined($noi1)) {
+                        die("ERROR: no pin listed for noise output, stopped");
+                    }
                     $isAnalysisPin{$noi1}=1;
                     if (!$main::isPin{$noi1}) {
                         die("ERROR: pin $noi1 listed for noise output is not a specified pin, stopped");
@@ -270,8 +297,8 @@ sub processTestSpec {
             next;
         }
         if (/^biases\s+/i) {
-            s/V\s*\(\s*/V(/;s/\s*\)/)/;
-            s/V\(([a-zA-Z0-9]+),([a-zA-Z0-9]+)\)/V($1_$2)/; # convert V(n1,n2) to V(n1_n2)
+            s/V\s*\(\s*/V(/g;s/\s*\)/)/g;s/\s*,\s*([a-zA-Z0-9]+\))/,$1/g;
+            s/V\(([a-zA-Z0-9]+),([a-zA-Z0-9]+)\)/V($1_$2)/g; # convert V(n1,n2) to V(n1_n2)
             @Field=split(/[\s,]+/,$_);
             for ($i=1;$i<=$#Field;++$i) {
                 if ($Field[$i] !~ /=/) {
@@ -473,6 +500,10 @@ sub processTestSpec {
             }
             next;
         }
+        if (s/^tolerance\s+//i) {
+            &parseTolerance($_,\%main::Tolerance);
+            next;
+        }
         die("ERROR: unknown test directive\n$_\nstopped");
     }
     unless (@main::Temperature) {
@@ -493,7 +524,7 @@ sub processTestSpec {
         $main::frequencySpec="lin 1 $oneOverTwoPi $oneOverTwoPi";
         $main::fType="lin";$main::fSteps=1;$main::fMin=$oneOverTwoPi;$main::fMax=$oneOverTwoPi;
     }
-    if ($main::outputAc && ($main::frequencySpec eq "lin") && ($main::simulatorName =~ /hspice|ads/i)) {
+    if ($main::outputAc && ($main::fType eq "lin") && ($main::simulatorName =~ /hspice|ads/i)) {
         # AC spec is number of points, not number of steps, for hspice and ads
         ++$main::fSteps if ($main::fMin != $main::fMax);
         $main::frequencySpec="$main::fType $main::fSteps $main::fMin $main::fMax";
@@ -505,7 +536,7 @@ sub processTestSpec {
         if ($main::isSymmetryPin{$pin} && $main::isFloatingPin{$pin}) {
             die("ERROR: a floating pin cannot be specified as a symmetry pin, stopped");
         }
-        if ($isAnalysisPin{$pin} && $main::isFloatingPin{$pin} && !main::outputNoise) {
+        if ($isAnalysisPin{$pin} && $main::isFloatingPin{$pin} && !$main::outputNoise) {
             die("ERROR: a floating pin can only have its voltage measured in DC analyses, stopped");
         }
     }
@@ -765,6 +796,64 @@ sub platform {
     $platform =~ s/\s+/-/g;
     $platform =~ s|[()/]||g;
     return($platform);
+}
+
+
+#
+#   This subroutine parses a tolerance specification
+#       tolerance [dc|ac|noise] [clip=number] [relTol=number] [nDigits=integer]
+#   from the setup (default for all tests) or a test specification
+#   and stores the values in the hash passed by reference. With an
+#   analysis type the values apply only to tests of that type, the
+#   keys are then prefixed by the type, e.g. "ac:clip".
+#
+
+sub parseTolerance {
+    my($spec,$Tol)=@_;
+    my($arg,$name,$value,$type,@Arg);
+    @Arg=split(/[,\s]+/,$spec);
+    $type="";
+    if (@Arg && $Arg[0] =~ /^(dc|ac|noise)$/i) {
+        $type=lc(shift(@Arg)).":";
+    }
+    if (!@Arg) {
+        die("ERROR: no tolerance values specified, stopped");
+    }
+    foreach $arg (@Arg) {
+        ($name,$value)=split(/=/,$arg,2);
+        if (!defined($value) || $value !~ /^$main::number$/ || $value <= 0) {
+            die("ERROR: bad tolerance specification $arg, stopped");
+        }
+        if ($name =~ /^clip$/i) {
+            $$Tol{"${type}clip"}=$value;
+        } elsif ($name =~ /^relTol$/i) {
+            $$Tol{"${type}relTol"}=$value;
+        } elsif ($name =~ /^nDigits?$/i) {
+            if ($value !~ /^[1-9][0-9]*$/) {
+                die("ERROR: tolerance nDigits must be a positive integer, stopped");
+            }
+            $$Tol{"${type}nDigits"}=$value;
+        } else {
+            die("ERROR: unknown tolerance quantity $name (use clip, relTol, nDigits), stopped");
+        }
+    }
+}
+
+#
+#   This subroutine returns the tolerance value for a quantity
+#   (clip, relTol, nDigits) and analysis type (dc, ac, noise),
+#   or undef if none was specified. Precedence: test with type,
+#   test without type, setup with type, setup without type.
+#
+
+sub tolerance {
+    my($quantity,$type)=@_;
+    my($Tol);
+    foreach $Tol (\%main::Tolerance,\%main::DefaultTolerance) {
+        return($$Tol{"$type:$quantity"}) if (defined($$Tol{"$type:$quantity"}));
+        return($$Tol{$quantity})         if (defined($$Tol{$quantity}));
+    }
+    return(undef);
 }
 
 1;

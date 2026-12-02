@@ -7,6 +7,9 @@ eval 'exec perl -S -x -w $0 ${1+"$@"}'
 #
 #  Rel  Date            Who             Comments
 # ====  ==========      =============   ========
+#       12/02/26        Dietmar Warning qaSpec tolerance directive (optionally per analysis
+#                                       type) for the comparison to the reference,
+#                                       defaults for external simulator modules
 #  1.2  06/30/06        Colin McAndrew  Floating node support added
 #  1.0  04/13/06        Colin McAndrew  Initial version
 #
@@ -103,6 +106,9 @@ undef($simulatorCommand);
 
 #
 #   These are the tolerances used to compare results
+#   (CMC defaults; can be overridden for the comparison to the
+#   reference results by the qaSpec tolerance directive, either
+#   in the setup part for all tests or within a test)
 #
 
 $dcClip=1.0e-13;
@@ -126,6 +132,14 @@ $scaleFactor=1.0e-6;
 $shrinkPercent=50;
 $sqrt_mFactor=10;
 $mFactor=$sqrt_mFactor*$sqrt_mFactor;
+
+#
+#   Defaults for variables used by external (e.g. Si2) simulator modules
+#   that are not set by qaSpec directives of this version
+#
+
+our $globalScaleFactor=1;
+our $omiOption="";
 
 #
 #   Parse the command line arguments
@@ -349,19 +363,24 @@ foreach $test (@Test) {
             if (($forceSimulation || ! -r $simFile) && !$onlyDoComparison) {
                 &simulate::runDcTest($variant,$simFile);
             }
-            $clip=$dcClip;$relTol=$dcRelTol;$ndigit=$dcNdigit;
+            $clip=$dcClip;$relTol=$dcRelTol;$ndigit=$dcNdigit;$type="dc";
         }
         if ($outputAc) {
             if (($forceSimulation || ! -r $simFile) && !$onlyDoComparison) {
                 &simulate::runAcTest($variant,$simFile);
             }
-            $clip=$acClip;$relTol=$acRelTol;$ndigit=$acNdigit;
+            $clip=$acClip;$relTol=$acRelTol;$ndigit=$acNdigit;$type="ac";
         }
         if ($outputNoise) {
             if (($forceSimulation || ! -r $simFile) && !$onlyDoComparison) {
                 &simulate::runNoiseTest($variant,$simFile);
             }
-            $clip=$noiseClip;$relTol=$noiseRelTol;$ndigit=$noiseNdigit;
+            $clip=$noiseClip;$relTol=$noiseRelTol;$ndigit=$noiseNdigit;$type="noise";
+        }
+        if ($variant eq "standard") { # relaxed tolerances only against the reference
+            $clip=&modelQa::tolerance("clip",$type)      if (defined(&modelQa::tolerance("clip",$type)));
+            $relTol=&modelQa::tolerance("relTol",$type)  if (defined(&modelQa::tolerance("relTol",$type)));
+            $ndigit=&modelQa::tolerance("nDigits",$type) if (defined(&modelQa::tolerance("nDigits",$type)));
         }
         if (-r $refFile && -r $simFile) {
             $message=sprintf("     variant: %-20s************************ comparison failed\n",$variant);
