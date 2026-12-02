@@ -74,7 +74,7 @@ run_test() {
                 -var ${variant} \
                 --version=${localVersion} \
                 --vaVersion=${localVaVersion} \
-                --platform=${platform} \
+                --platform=${localPlatform} \
                 --results=${qaResultsDirectory} \
                 ${qaSpecFile}
         done
@@ -85,7 +85,7 @@ run_test() {
 
             if [ "${version}" = "${localVersion}" -a "${platform}" = "${localPlatform}" ]
             then
-                break
+                continue
             fi
 
             echo ""

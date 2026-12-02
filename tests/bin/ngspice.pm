@@ -6,6 +6,8 @@
 #
 # Rel   Date         Who               Comments
 # ===   ==========   ===============   ========
+# 1.8   12/02/2026   Dietmar Warning   dummy first point for DC bias sweeps, simulator
+#                                      options for the CMC default tolerances
 # 1.7   11/30/2026   Dietmar Warning   stop with error message if the osdiFile is
 #                                      not found in the ngspice search path
 # 1.6   11/29/2026   Dietmar Warning   V(n1,n2) referenced biases, noise between two
@@ -521,7 +523,7 @@ sub runDcTest {
             }
             print OF "x1 ".join(" ",@main::Pin)." mysub";
             if (defined($main::biasSweepSpec)) {
-                print OF ".dc v_$main::biasSweepPin $main::biasSweepSpec";
+                print OF ".dc v_$main::biasSweepPin $start $stop $step";
             } elsif (defined($main::tempSweepSpec)) {
                 print OF ".dc temp $start $stop $step";
             }
@@ -617,8 +619,7 @@ sub generateCommonNetlistInfo {
         }
     }
     foreach $pin (@main::Pin) {push(@Pin_x,"${pin}_x")}
-    # print OF ".options temp=$temperature gmin=1e-3 abstol=1e-12 reltol=1e-6";
-    print OF ".options temp=$temperature abstol=1e-15 reltol=1e-5";
+    print OF ".options temp=$temperature gmin=1e-30 abstol=1e-15 vntol=1e-8 reltol=1e-6";
     print OF ".option numdgt=8";
     if ($variant=~/^scale$/) {
         die("ERROR: there is no scale or shrink option for ngspice, stopped");
