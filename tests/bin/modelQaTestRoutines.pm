@@ -6,6 +6,7 @@
 #
 #  Rel  Date            Who             Comments
 # ====  ==========      =============   ========
+#       12/02/26        Dietmar Warning simulatorOptions directive
 #       12/01/26        Dietmar Warning tolerance directive per analysis type (dc, ac, noise)
 #       11/30/26        Dietmar Warning tolerance directive (setup and per test),
 #                                       checks for missing output pins, V(n1,n2) for
@@ -35,6 +36,7 @@ sub processSetup {
     undef(%main::isAreaScale);
     undef(@main::DefaultTemperature);
     undef(%main::DefaultTolerance);
+    undef($main::simulatorOptions);
     $main::doMfactorTest=0;
     $main::doScaleTest  =0;
     $main::doShrinkTest =0;
@@ -55,6 +57,10 @@ sub processSetup {
             if (! -f $main::verilogaFile) {
                 die("ERROR: cannot find file $main::verilogaFile, stopped");
             }
+            next;
+        }
+        if (s/^simulatorOptions\s+//i) { # name=value or flags, evaluated by the simulator module
+            $main::simulatorOptions=(defined($main::simulatorOptions)?"$main::simulatorOptions ":"").$_;
             next;
         }
         if (s/^osdiFile\s+//i) {
