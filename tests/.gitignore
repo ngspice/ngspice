@@ -7,5 +7,6 @@ ngspiceCkt
 hspiceCkt
 
 /xspice/digital/spinit
+/xspice/analog/spinit
 
 results/
