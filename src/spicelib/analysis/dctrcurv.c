@@ -105,7 +105,7 @@ DCtrCurv(CKTcircuit *ckt, int restart)
     TRCV *job = (TRCV *) ckt->CKTcurJob;
 
     int i;
-    double *temp;
+    double *temp, sweep;
     int converged;
     int rcode;
     int vcode;
@@ -143,7 +143,7 @@ DCtrCurv(CKTcircuit *ckt, int restart)
                                            &plot);
         goto resume;
     }
-
+    sweep = 0;
     ckt->CKTtime = 0;
     ckt->CKTdelta = job->TRCVvStep[0];
     ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCTRANCURVE | MODEINITJCT;
@@ -477,15 +477,15 @@ DCtrCurv(CKTcircuit *ckt, int restart)
 
         ckt->CKTmode = (ckt->CKTmode & MODEUIC) | MODEDCTRANCURVE | MODEINITPRED;
         if (job->TRCVvType[0] == vcode)
-            ckt->CKTtime = ((VSRCinstance *)(job->TRCVvElt[0]))->VSRCdcValue;
+            sweep = ((VSRCinstance *)(job->TRCVvElt[0]))->VSRCdcValue;
         else if (job->TRCVvType[0] == icode)
-            ckt->CKTtime = ((ISRCinstance *)(job->TRCVvElt[0]))->ISRCdcValue;
+            sweep = ((ISRCinstance *)(job->TRCVvElt[0]))->ISRCdcValue;
         else if (job->TRCVvType[0] == rcode)
-            ckt->CKTtime = ((RESinstance *)(job->TRCVvElt[0]))->RESresist;
+            sweep = ((RESinstance *)(job->TRCVvElt[0]))->RESresist;
         else if (job->TRCVvType[0] == PARAM_CODE)
-            ckt->CKTtime = job->TRCVvNow[0];
+            sweep = job->TRCVvNow[0];
         else if (job->TRCVvType[0] == TEMP_CODE)
-            ckt->CKTtime = ckt->CKTtemp - CONSTCtoK;
+            sweep = ckt->CKTtemp - CONSTCtoK;
 
 #ifdef XSPICE
         /* If first time through, call CKTdump to output Operating Point info */
@@ -532,7 +532,7 @@ DCtrCurv(CKTcircuit *ckt, int restart)
         }
 #endif
 
-        CKTdump(ckt,ckt->CKTtime,plot);
+        CKTdump(ckt, sweep, plot);
 
         if (ckt->CKTsoaCheck)
             error = CKTsoaCheck(ckt);
