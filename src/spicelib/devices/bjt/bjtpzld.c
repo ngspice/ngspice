@@ -129,6 +129,12 @@ BJTpzLoad(GENmodel *inModel, CKTcircuit *ckt, SPcomplex *s)
                 *(here->BJTcollCXBasePrimePtr)        += m * -xcbcx * (s->real);
                 *(here->BJTcollCXBasePrimePtr + 1)    += m * -xcbcx * (s->imag);
             }
+            /* self-heating: thermal network, s*cth0 */
+            if (BJTselfheat(here)) {
+                BJTthermalStamp(model, here);
+                *(here->BJTtempTempPtr)     += m * model->BJTcth0 * s->real;
+                *(here->BJTtempTempPtr + 1) += m * model->BJTcth0 * s->imag;
+            }
         }
     }
     return(OK);

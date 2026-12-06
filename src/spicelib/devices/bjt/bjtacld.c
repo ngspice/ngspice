@@ -128,6 +128,11 @@ BJTacLoad(GENmodel *inModel, CKTcircuit *ckt)
                 *(here->BJTbasePrimeCollCXPtr + 1)    += m * -xcbcx;
                 *(here->BJTcollCXBasePrimePtr + 1)    += m * -xcbcx;
             }
+            /* self-heating: thermal network, jw*cth0 */
+            if (BJTselfheat(here)) {
+                BJTthermalStamp(model, here);
+                *(here->BJTtempTempPtr + 1) += m * model->BJTcth0 * ckt->CKTomega;
+            }
         }
     }
     return(OK);

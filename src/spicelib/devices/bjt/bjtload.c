@@ -841,6 +841,9 @@ next1:
                 here->BJTdIsub_dT = cdsub_dT;
                 here->BJTdIrci_dT = Irci_dT;
                 here->BJTdgx_dT = gx_dT;
+                here->BJTdIrb_dT = gx_dT*vbb;
+                here->BJTdIrc_dT = here->BJTtcollectorConduct_dT*vccx;
+                here->BJTdIre_dT = here->BJTtemitterConduct_dT*vee;
             }
             if( (ckt->CKTmode & (MODEDCTRANCURVE | MODETRAN | MODEAC)) ||
                     ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)) ||
@@ -1209,78 +1212,108 @@ c           Stamp element: Irci
                 double dIc  = model->BJTtype * here->BJTdIc_dT;
                 double dIb  = model->BJTtype * here->BJTdIb_dT;
                 double dIs  = ttype * here->BJTdIsub_dT;
+                double dIrb = here->BJTdIrb_dT;
+                double dIrc = here->BJTdIrc_dT;
+                double dIre = here->BJTdIre_dT;
                 double vbb  = *(ckt->CKTrhsOld+here->BJTbaseNode)
                             - *(ckt->CKTrhsOld+here->BJTbasePrimeNode);
                 double vccx = *(ckt->CKTrhsOld+here->BJTcolNode)
                             - *(ckt->CKTrhsOld+here->BJTcollCXNode);
                 double vee  = *(ckt->CKTrhsOld+here->BJTemitPrimeNode)
                             - *(ckt->CKTrhsOld+here->BJTemitNode);
-                double dIrb = here->BJTdgx_dT * vbb;
-                double dIrc = here->BJTtcollectorConduct_dT * vccx;
-                double dIre = here->BJTtemitterConduct_dT * vee;
-                double Abe  = here->BJTdPdVbe, Abc = here->BJTdPdVbc;
-                double Abcx = here->BJTdPdVbcx, Arci = here->BJTdPdVrci;
-                double Asub = here->BJTdPdVsub, Abb = here->BJTdPdVbb;
-                double Accx = here->BJTdPdVccx, Aee = here->BJTdPdVee;
-                int type = model->BJTtype;
 
-                /* temperature dependence of the branch currents:
-                   current leaving node a into the device += dI/dT * dT */
-                *(here->BJTcolPrimeTempPtr)  += m * dIc;
-                *(here->BJTbasePrimeTempPtr) += m * dIb;
-                *(here->BJTemitPrimeTempPtr) += m * (-dIc - dIb);
+                /* Jacobian: thermal column, thermal row, gth - dP/dT */
+                BJTthermalStamp(model, here);
+                /* thermal capacitance */
+                *(here->BJTtempTempPtr) += m * gcth;
+
+                /* rhs, temperature dependence of the branch currents:
+                   current leaving node a into the device, + dI/dT * dT */
                 *(ckt->CKTrhs + here->BJTcolPrimeNode)  += m * dIc * delTemp;
                 *(ckt->CKTrhs + here->BJTbasePrimeNode) += m * dIb * delTemp;
                 *(ckt->CKTrhs + here->BJTemitPrimeNode) += m * (-dIc - dIb) * delTemp;
-
-                *(here->BJTsubstTempPtr)    += m * dIs;
-                *(here->BJTsubstConTempPtr) += m * -dIs;
-                *(ckt->CKTrhs + here->BJTsubstNode)    += m * dIs * delTemp;
-                *(ckt->CKTrhs + here->BJTsubstConNode) += m * -dIs * delTemp;
-
-                *(here->BJTbaseTempPtr)      += m * dIrb;
-                *(here->BJTbasePrimeTempPtr) += m * -dIrb;
+                *(ckt->CKTrhs + here->BJTsubstNode)     += m * dIs * delTemp;
+                *(ckt->CKTrhs + here->BJTsubstConNode)  += m * -dIs * delTemp;
                 *(ckt->CKTrhs + here->BJTbaseNode)      += m * dIrb * delTemp;
                 *(ckt->CKTrhs + here->BJTbasePrimeNode) += m * -dIrb * delTemp;
-
-                *(here->BJTcolTempPtr)     += m * dIrc;
-                *(here->BJTcollCXTempPtr)  += m * -dIrc;
-                *(ckt->CKTrhs + here->BJTcolNode)    += m * dIrc * delTemp;
-                *(ckt->CKTrhs + here->BJTcollCXNode) += m * -dIrc * delTemp;
-
-                *(here->BJTemitPrimeTempPtr) += m * dIre;
-                *(here->BJTemitTempPtr)      += m * -dIre;
+                *(ckt->CKTrhs + here->BJTcolNode)       += m * dIrc * delTemp;
+                *(ckt->CKTrhs + here->BJTcollCXNode)    += m * -dIrc * delTemp;
                 *(ckt->CKTrhs + here->BJTemitPrimeNode) += m * dIre * delTemp;
                 *(ckt->CKTrhs + here->BJTemitNode)      += m * -dIre * delTemp;
-
                 if (model->BJTintCollResistGiven) {
-                    double dIrci = type * here->BJTdIrci_dT;
-                    *(here->BJTcollCXTempPtr)   += m * dIrci;
-                    *(here->BJTcolPrimeTempPtr) += m * -dIrci;
+                    double dIrci = model->BJTtype * here->BJTdIrci_dT;
                     *(ckt->CKTrhs + here->BJTcollCXNode)   += m * dIrci * delTemp;
                     *(ckt->CKTrhs + here->BJTcolPrimeNode) += m * -dIrci * delTemp;
                 }
-
-                /* thermal node: gth*dT + cth*d(dT)/dt - P(v,dT) = 0,
-                   rth0 and cth0 per device, m devices in parallel */
-                *(here->BJTtempBasePrimePtr) += -m * (type*(Abe + Abc + Abcx) - Abb);
-                *(here->BJTtempEmitPrimePtr) += -m * (-type*Abe + Aee);
-                *(here->BJTtempColPrimePtr)  += -m * (-type*Abc - type*Arci);
-                *(here->BJTtempCollCXPtr)    += -m * (-type*Abcx + type*Arci - Accx);
-                *(here->BJTtempBasePtr)      += -m * Abb;
-                *(here->BJTtempColPtr)       += -m * Accx;
-                *(here->BJTtempEmitPtr)      += -m * (-Aee);
-                *(here->BJTtempSubstPtr)     += -m * ttype * Asub;
-                *(here->BJTtempSubstConPtr)  += -m * (-ttype * Asub);
-                *(here->BJTtempTempPtr)      += m * (1/model->BJTrth0 + gcth
-                                                     - here->BJTdPdT);
+                /* thermal node: gth*dT + cth*d(dT)/dt - P(v,dT) = 0 */
                 *(ckt->CKTrhs + here->BJTtempNode) += m * (here->BJTpdiss
-                        - Abe*vbe - Abc*vbc - Abcx*vbcx - Arci*vrci - Asub*vsub
-                        - Abb*vbb - Accx*vccx - Aee*vee
+                        - here->BJTdPdVbe*vbe - here->BJTdPdVbc*vbc
+                        - here->BJTdPdVbcx*vbcx - here->BJTdPdVrci*vrci
+                        - here->BJTdPdVsub*vsub - here->BJTdPdVbb*vbb
+                        - here->BJTdPdVccx*vccx - here->BJTdPdVee*vee
                         - here->BJTdPdT*delTemp - ceqqth);
             }
 
         }
     }
     return(OK);
+}
+
+
+/*
+ * Self-heating: the real part of the thermal entries of the Jacobian,
+ * common to BJTload, BJTacLoad and BJTpzLoad. Uses the operating point
+ * quantities stored by BJTload. The thermal capacitance and the rhs are
+ * added by the callers.
+ *  - thermal column: dI/dT of all branch currents
+ *    (current leaving node a into the device)
+ *  - thermal row: -dP/dV of the dissipated power, 1/RTH0 - dP/dT
+ * rth0 and cth0 are per device, m devices in parallel.
+ */
+void
+BJTthermalStamp(BJTmodel *model, BJTinstance *here)
+{
+    double m = here->BJTm;
+    int type = model->BJTtype;
+    int ttype = model->BJTtype * model->BJTsubs;
+    double dIc  = type * here->BJTdIc_dT;
+    double dIb  = type * here->BJTdIb_dT;
+    double dIs  = ttype * here->BJTdIsub_dT;
+    double dIrb = here->BJTdIrb_dT;
+    double dIrc = here->BJTdIrc_dT;
+    double dIre = here->BJTdIre_dT;
+    double Abe  = here->BJTdPdVbe, Abc = here->BJTdPdVbc;
+    double Abcx = here->BJTdPdVbcx, Arci = here->BJTdPdVrci;
+    double Asub = here->BJTdPdVsub, Abb = here->BJTdPdVbb;
+    double Accx = here->BJTdPdVccx, Aee = here->BJTdPdVee;
+
+    /* thermal column */
+    *(here->BJTcolPrimeTempPtr)  += m * dIc;
+    *(here->BJTbasePrimeTempPtr) += m * dIb;
+    *(here->BJTemitPrimeTempPtr) += m * (-dIc - dIb);
+    *(here->BJTsubstTempPtr)     += m * dIs;
+    *(here->BJTsubstConTempPtr)  += m * -dIs;
+    *(here->BJTbaseTempPtr)      += m * dIrb;
+    *(here->BJTbasePrimeTempPtr) += m * -dIrb;
+    *(here->BJTcolTempPtr)       += m * dIrc;
+    *(here->BJTcollCXTempPtr)    += m * -dIrc;
+    *(here->BJTemitPrimeTempPtr) += m * dIre;
+    *(here->BJTemitTempPtr)      += m * -dIre;
+    if (model->BJTintCollResistGiven) {
+        double dIrci = type * here->BJTdIrci_dT;
+        *(here->BJTcollCXTempPtr)   += m * dIrci;
+        *(here->BJTcolPrimeTempPtr) += m * -dIrci;
+    }
+
+    /* thermal row */
+    *(here->BJTtempBasePrimePtr) += -m * (type*(Abe + Abc + Abcx) - Abb);
+    *(here->BJTtempEmitPrimePtr) += -m * (-type*Abe + Aee);
+    *(here->BJTtempColPrimePtr)  += -m * (-type*Abc - type*Arci);
+    *(here->BJTtempCollCXPtr)    += -m * (-type*Abcx + type*Arci - Accx);
+    *(here->BJTtempBasePtr)      += -m * Abb;
+    *(here->BJTtempColPtr)       += -m * Accx;
+    *(here->BJTtempEmitPtr)      += -m * (-Aee);
+    *(here->BJTtempSubstPtr)     += -m * ttype * Asub;
+    *(here->BJTtempSubstConPtr)  += -m * (-ttype * Asub);
+    *(here->BJTtempTempPtr)      += m * (1/model->BJTrth0 - here->BJTdPdT);
 }

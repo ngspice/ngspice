@@ -158,6 +158,9 @@ typedef struct sBJTinstance {
     double BJTdIsub_dT;     /* d(substrate diode current)/dT */
     double BJTdIrci_dT;     /* d(quasi-saturation current)/dT */
     double BJTdgx_dT;       /* d(base conductance)/dT */
+    double BJTdIrb_dT;      /* d(current through RB)/dT */
+    double BJTdIrc_dT;      /* d(current through RC)/dT */
+    double BJTdIre_dT;      /* d(current through RE)/dT */
     double BJTdPdT;         /* d(dissipated power)/dT */
     double BJTdPdVbe;       /* d(dissipated power)/d(branch voltages) */
     double BJTdPdVbc;
@@ -985,6 +988,7 @@ enum {
 };
 
 void BJTtempUpdate(BJTmodel *model, BJTinstance *here, double Temp, CKTcircuit *ckt);
+void BJTthermalStamp(BJTmodel *model, BJTinstance *here);
 
 #include "bjtext.h"
 #endif /*BJT*/
