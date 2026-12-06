@@ -420,6 +420,22 @@ BJTsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
         if(!model->BJTteMaxGiven) {
             model->BJTteMax = 1e99;
         }
+        /* self-heating: RTH0 also serves the SOA check (derating) */
+        if(model->BJTrth0Given && model->BJTrth0 <= 0.0) {
+            fprintf(stderr, "Warning: %s: RTH0 = %g <= 0 - ignored\n",
+                    model->BJTmodName, model->BJTrth0);
+            model->BJTrth0Given = FALSE;
+        }
+        if(!model->BJTrth0Given) {
+            model->BJTrth0 = 0.0;
+        }
+        if(!model->BJTcth0Given) {
+            model->BJTcth0 = 1e-5;   /* as diode */
+        } else if(model->BJTcth0 < 0.0) {
+            fprintf(stderr, "Warning: %s: CTH0 = %g < 0 - set to 0\n",
+                    model->BJTmodName, model->BJTcth0);
+            model->BJTcth0 = 0.0;
+        }
 
         /* loop through all the instances of the model */
         for (here = BJTinstances(model); here != NULL ;
@@ -512,6 +528,18 @@ BJTsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
                 }
             }
 
+            /* self-heating (as for the diode): flag 'thermal', RTH0 and the
+             * thermal node dT connected; RTH0 || CTH0 from dT to ground */
+            if (here->BJTthermal && !BJTselfheat(here)
+                && here->BJTtempNode != 0) {
+                if (here->BJTtempNode < 0)
+                    fprintf(stderr, "Warning: %s: 'thermal' without thermal "
+                            "node dT - self-heating disabled\n", here->BJTname);
+                else
+                    fprintf(stderr, "Warning: %s: 'thermal' without RTH0 "
+                            "- self-heating disabled\n", here->BJTname);
+            }
+
 /* macro to make elements with built in test for out of memory */
 #define TSTALLOC(ptr,first,second) \
 do { if((here->ptr = SMPmakeElt(matrix, here->first, here->second)) == NULL){\
@@ -556,6 +584,28 @@ do { if((here->ptr = SMPmakeElt(matrix, here->first, here->second)) == NULL){\
                 TSTALLOC(BJTbasePrimeCollCXPtr,BJTbasePrimeNode,BJTcollCXNode);
                 TSTALLOC(BJTcolPrimeCollCXPtr,BJTcolPrimeNode,BJTcollCXNode);
                 TSTALLOC(BJTcollCXColPrimePtr,BJTcollCXNode,BJTcolPrimeNode);
+            }
+
+            if (BJTselfheat(here)) {
+                /* temperature dependence of all branch currents and charges */
+                TSTALLOC(BJTcolTempPtr,       BJTcolNode,       BJTtempNode);
+                TSTALLOC(BJTbaseTempPtr,      BJTbaseNode,      BJTtempNode);
+                TSTALLOC(BJTemitTempPtr,      BJTemitNode,      BJTtempNode);
+                TSTALLOC(BJTcollCXTempPtr,    BJTcollCXNode,    BJTtempNode);
+                TSTALLOC(BJTcolPrimeTempPtr,  BJTcolPrimeNode,  BJTtempNode);
+                TSTALLOC(BJTbasePrimeTempPtr, BJTbasePrimeNode, BJTtempNode);
+                TSTALLOC(BJTemitPrimeTempPtr, BJTemitPrimeNode, BJTtempNode);
+                TSTALLOC(BJTsubstTempPtr,     BJTsubstNode,     BJTtempNode);
+                /* dissipated power, depends on all terminal voltages */
+                TSTALLOC(BJTtempColPtr,       BJTtempNode,      BJTcolNode);
+                TSTALLOC(BJTtempBasePtr,      BJTtempNode,      BJTbaseNode);
+                TSTALLOC(BJTtempEmitPtr,      BJTtempNode,      BJTemitNode);
+                TSTALLOC(BJTtempCollCXPtr,    BJTtempNode,      BJTcollCXNode);
+                TSTALLOC(BJTtempColPrimePtr,  BJTtempNode,      BJTcolPrimeNode);
+                TSTALLOC(BJTtempBasePrimePtr, BJTtempNode,      BJTbasePrimeNode);
+                TSTALLOC(BJTtempEmitPrimePtr, BJTtempNode,      BJTemitPrimeNode);
+                TSTALLOC(BJTtempSubstPtr,     BJTtempNode,      BJTsubstNode);
+                TSTALLOC(BJTtempTempPtr,      BJTtempNode,      BJTtempNode);
             }
         }
     }

@@ -64,6 +64,25 @@ BJTbindCSC (GENmodel *inModel, CKTcircuit *ckt)
                 CREATE_KLU_BINDING_TABLE(BJTcolPrimeCollCXPtr,  BJTcolPrimeCollCXBinding,  BJTcolPrimeNode,  BJTcollCXNode);
                 CREATE_KLU_BINDING_TABLE(BJTcollCXColPrimePtr,  BJTcollCXColPrimeBinding,  BJTcollCXNode,    BJTcolPrimeNode);
             }
+            if (BJTselfheat(here)) {
+                CREATE_KLU_BINDING_TABLE(BJTcolTempPtr,         BJTcolTempBinding,         BJTcolNode,        BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTbaseTempPtr,        BJTbaseTempBinding,        BJTbaseNode,       BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTemitTempPtr,        BJTemitTempBinding,        BJTemitNode,       BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTcollCXTempPtr,      BJTcollCXTempBinding,      BJTcollCXNode,     BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTcolPrimeTempPtr,    BJTcolPrimeTempBinding,    BJTcolPrimeNode,   BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTbasePrimeTempPtr,   BJTbasePrimeTempBinding,   BJTbasePrimeNode,  BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTemitPrimeTempPtr,   BJTemitPrimeTempBinding,   BJTemitPrimeNode,  BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTsubstTempPtr,       BJTsubstTempBinding,       BJTsubstNode,      BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempColPtr,         BJTtempColBinding,         BJTtempNode,       BJTcolNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempBasePtr,        BJTtempBaseBinding,        BJTtempNode,       BJTbaseNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempEmitPtr,        BJTtempEmitBinding,        BJTtempNode,       BJTemitNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempCollCXPtr,      BJTtempCollCXBinding,      BJTtempNode,       BJTcollCXNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempColPrimePtr,    BJTtempColPrimeBinding,    BJTtempNode,       BJTcolPrimeNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempBasePrimePtr,   BJTtempBasePrimeBinding,   BJTtempNode,       BJTbasePrimeNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempEmitPrimePtr,   BJTtempEmitPrimeBinding,   BJTtempNode,       BJTemitPrimeNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempSubstPtr,       BJTtempSubstBinding,       BJTtempNode,       BJTsubstNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempTempPtr,        BJTtempTempBinding,        BJTtempNode,       BJTtempNode);
+            }
         }
     }
 
@@ -123,6 +142,25 @@ BJTbindCSCComplex (GENmodel *inModel, CKTcircuit *ckt)
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTcolPrimeCollCXPtr,  BJTcolPrimeCollCXBinding,  BJTcolPrimeNode,  BJTcollCXNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTcollCXColPrimePtr,  BJTcollCXColPrimeBinding,  BJTcollCXNode,    BJTcolPrimeNode);
             }
+            if (BJTselfheat(here)) {
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTcolTempPtr,         BJTcolTempBinding,         BJTcolNode,        BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTbaseTempPtr,        BJTbaseTempBinding,        BJTbaseNode,       BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTemitTempPtr,        BJTemitTempBinding,        BJTemitNode,       BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTcollCXTempPtr,      BJTcollCXTempBinding,      BJTcollCXNode,     BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTcolPrimeTempPtr,    BJTcolPrimeTempBinding,    BJTcolPrimeNode,   BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTbasePrimeTempPtr,   BJTbasePrimeTempBinding,   BJTbasePrimeNode,  BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTemitPrimeTempPtr,   BJTemitPrimeTempBinding,   BJTemitPrimeNode,  BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTsubstTempPtr,       BJTsubstTempBinding,       BJTsubstNode,      BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempColPtr,         BJTtempColBinding,         BJTtempNode,       BJTcolNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempBasePtr,        BJTtempBaseBinding,        BJTtempNode,       BJTbaseNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempEmitPtr,        BJTtempEmitBinding,        BJTtempNode,       BJTemitNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempCollCXPtr,      BJTtempCollCXBinding,      BJTtempNode,       BJTcollCXNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempColPrimePtr,    BJTtempColPrimeBinding,    BJTtempNode,       BJTcolPrimeNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempBasePrimePtr,   BJTtempBasePrimeBinding,   BJTtempNode,       BJTbasePrimeNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempEmitPrimePtr,   BJTtempEmitPrimeBinding,   BJTtempNode,       BJTemitPrimeNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempSubstPtr,       BJTtempSubstBinding,       BJTtempNode,       BJTsubstNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempTempPtr,        BJTtempTempBinding,        BJTtempNode,       BJTtempNode);
+            }
         }
     }
 
@@ -181,6 +219,25 @@ BJTbindCSCComplexToReal (GENmodel *inModel, CKTcircuit *ckt)
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTbasePrimeCollCXPtr, BJTbasePrimeCollCXBinding, BJTbasePrimeNode, BJTcollCXNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTcolPrimeCollCXPtr,  BJTcolPrimeCollCXBinding,  BJTcolPrimeNode,  BJTcollCXNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTcollCXColPrimePtr,  BJTcollCXColPrimeBinding,  BJTcollCXNode,    BJTcolPrimeNode);
+            }
+            if (BJTselfheat(here)) {
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTcolTempPtr,         BJTcolTempBinding,         BJTcolNode,        BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTbaseTempPtr,        BJTbaseTempBinding,        BJTbaseNode,       BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTemitTempPtr,        BJTemitTempBinding,        BJTemitNode,       BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTcollCXTempPtr,      BJTcollCXTempBinding,      BJTcollCXNode,     BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTcolPrimeTempPtr,    BJTcolPrimeTempBinding,    BJTcolPrimeNode,   BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTbasePrimeTempPtr,   BJTbasePrimeTempBinding,   BJTbasePrimeNode,  BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTemitPrimeTempPtr,   BJTemitPrimeTempBinding,   BJTemitPrimeNode,  BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTsubstTempPtr,       BJTsubstTempBinding,       BJTsubstNode,      BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempColPtr,         BJTtempColBinding,         BJTtempNode,       BJTcolNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempBasePtr,        BJTtempBaseBinding,        BJTtempNode,       BJTbaseNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempEmitPtr,        BJTtempEmitBinding,        BJTtempNode,       BJTemitNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempCollCXPtr,      BJTtempCollCXBinding,      BJTtempNode,       BJTcollCXNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempColPrimePtr,    BJTtempColPrimeBinding,    BJTtempNode,       BJTcolPrimeNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempBasePrimePtr,   BJTtempBasePrimeBinding,   BJTtempNode,       BJTbasePrimeNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempEmitPrimePtr,   BJTtempEmitPrimeBinding,   BJTtempNode,       BJTemitPrimeNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempSubstPtr,       BJTtempSubstBinding,       BJTtempNode,       BJTsubstNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempTempPtr,        BJTtempTempBinding,        BJTtempNode,       BJTtempNode);
             }
         }
     }

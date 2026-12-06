@@ -15,6 +15,17 @@ Author: 1985 Thomas L. Quarles
 /* structures to describe Bipolar Junction Transistors */
 #define VCRIT_DISABLED 50.0 /* pnjlimit should prevent neg. drift of subs node */
 
+/* self-heating, same rules as the diode: the model has RTH0 ... */
+#define BJTselfheatMod(mod) \
+    ((mod)->BJTrth0Given)
+
+/* ... and the instance has the flag 'thermal' and its thermal node dT
+ * connected to a node (dT tied to ground: isothermal).
+ * Complete condition - for setup, load, ask, acld, pzld */
+#define BJTselfheat(inst) \
+    ((inst)->BJTtempNode > 0 && \
+     (inst)->BJTthermal && BJTselfheatMod(BJTmodPtr(inst)))
+
 /* indices to array of BJT noise sources */
 
 enum {
@@ -45,6 +56,8 @@ typedef struct sBJTinstance {
     const int BJTbaseNode;  /* number of base node of bjt */
     const int BJTemitNode;  /* number of emitter node of bjt */
     const int BJTsubstNode; /* number of substrate node of bjt */
+    const int BJTtempNode;  /* number of the thermal node dT (temperature
+                             * rise) of bjt, -1: terminal not connected */
     int BJTcollCXNode;      /* number of internal collector node of bjt */
     int BJTcolPrimeNode;    /* number of internal collector node of bjt */
     int BJTbasePrimeNode;   /* number of internal base node of bjt */
@@ -172,7 +185,28 @@ typedef struct sBJTinstance {
     double *BJTcollCXColPrimePtr;    /* pointer to sparse matrix at
                              * (collector cx,base prime) */
 
+    /* self-heating: column of the thermal node in the electrical rows */
+    double *BJTcolTempPtr;
+    double *BJTbaseTempPtr;
+    double *BJTemitTempPtr;
+    double *BJTcollCXTempPtr;
+    double *BJTcolPrimeTempPtr;
+    double *BJTbasePrimeTempPtr;
+    double *BJTemitPrimeTempPtr;
+    double *BJTsubstTempPtr;
+    /* self-heating: row of the thermal node (dissipated power) */
+    double *BJTtempColPtr;
+    double *BJTtempBasePtr;
+    double *BJTtempEmitPtr;
+    double *BJTtempCollCXPtr;
+    double *BJTtempColPrimePtr;
+    double *BJTtempBasePrimePtr;
+    double *BJTtempEmitPrimePtr;
+    double *BJTtempSubstPtr;
+    double *BJTtempTempPtr;
+
     unsigned BJToff         :1;   /* 'off' flag for bjt */
+    unsigned BJTthermal     :1;   /* 'thermal' flag: self-heating on */
     unsigned BJTtempGiven   :1; /* temperature given  for bjt instance*/
     unsigned BJTdtempGiven  :1; /* delta temperature given  for bjt instance*/
     unsigned BJTareaGiven   :1; /* flag to indicate area was specified */
@@ -341,6 +375,23 @@ typedef struct sBJTinstance {
     BindElement *BJTbasePrimeCollCXBinding ;
     BindElement *BJTcolPrimeCollCXBinding ;
     BindElement *BJTcollCXColPrimeBinding ;
+    BindElement *BJTcolTempBinding ;
+    BindElement *BJTbaseTempBinding ;
+    BindElement *BJTemitTempBinding ;
+    BindElement *BJTcollCXTempBinding ;
+    BindElement *BJTcolPrimeTempBinding ;
+    BindElement *BJTbasePrimeTempBinding ;
+    BindElement *BJTemitPrimeTempBinding ;
+    BindElement *BJTsubstTempBinding ;
+    BindElement *BJTtempColBinding ;
+    BindElement *BJTtempBaseBinding ;
+    BindElement *BJTtempEmitBinding ;
+    BindElement *BJTtempCollCXBinding ;
+    BindElement *BJTtempColPrimeBinding ;
+    BindElement *BJTtempBasePrimeBinding ;
+    BindElement *BJTtempEmitPrimeBinding ;
+    BindElement *BJTtempSubstBinding ;
+    BindElement *BJTtempTempBinding ;
 #endif
 
 } BJTinstance ;
@@ -380,15 +431,19 @@ typedef struct sBJTinstance {
 #define BJTqbcx BJTstate+31
 #define BJTcqbcx BJTstate+32
 #define BJTgbcx BJTstate+33
+#define BJTdeltemp BJTstate+34  /* self-heating: temperature rise dT */
+#define BJTqth BJTstate+35      /* self-heating: thermal capacitor charge */
+#define BJTcqth BJTstate+36     /* self-heating: thermal capacitor current */
 
-#define BJTnumStates 34
+#define BJTnumStates 37
 
-#define BJTsensxpbe BJTstate+34 /* charge sensitivities and their
-                   derivatives. +35 for the derivatives -
+/* sensitivity states follow the BJTnumStates regular states */
+#define BJTsensxpbe BJTstate+37 /* charge sensitivities and their
+                   derivatives. +38 for the derivatives -
                    pointer to the beginning of the array */
-#define BJTsensxpbc BJTstate+36
-#define BJTsensxpsub BJTstate+38
-#define BJTsensxpbx BJTstate+40
+#define BJTsensxpbc BJTstate+39
+#define BJTsensxpsub BJTstate+41
+#define BJTsensxpbx BJTstate+43
 
 #define BJTnumSenStates 8
 
@@ -528,7 +583,8 @@ typedef struct sBJTmodel {          /* model structure for a bjt */
     double BJTibMax;  /* maximum base current */
     double BJTpdMax; /* maximum device power dissipation */
     double BJTteMax;  /* maximum device temperature */
-    double BJTrth0;   /* thermal resistance juntion to ambient */
+    double BJTrth0;   /* thermal resistance junction to ambient */
+    double BJTcth0;   /* thermal capacitance junction to ambient */
 
     unsigned BJTsubsGiven : 1;
     unsigned BJTtnomGiven : 1;
@@ -653,6 +709,7 @@ typedef struct sBJTmodel {          /* model structure for a bjt */
     unsigned BJTibMaxGiven : 1;
     unsigned BJTteMaxGiven : 1;
     unsigned BJTrth0Given : 1;
+    unsigned BJTcth0Given : 1;
 } BJTmodel;
 
 #ifndef NPN
@@ -682,6 +739,7 @@ enum {
     BJT_M,
     BJT_AREAB,
     BJT_AREAC,
+    BJT_THERMAL,
 };
 
 /* model parameters */
@@ -811,6 +869,7 @@ enum {
     BJT_MOD_IB_MAX,
     BJT_MOD_TE_MAX,
     BJT_MOD_RTH0,
+    BJT_MOD_CTH0,
 };
 
 /* device questions */
@@ -865,6 +924,7 @@ enum {
     BJT_QUEST_GRE,
     BJT_QUEST_IKF,
     BJT_QUEST_IKR,
+    BJT_QUEST_TEMPNODE,
 };
 
 /* model questions */

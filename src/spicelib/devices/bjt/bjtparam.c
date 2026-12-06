@@ -54,6 +54,9 @@ BJTparam(int param, IFvalue *value, GENinstance *instPtr, IFvalue *select)
         case BJT_OFF:
             here->BJToff = (value->iValue != 0);
             break;
+        case BJT_THERMAL:
+            here->BJTthermal = (value->iValue != 0);
+            break;
         case BJT_IC_VBE:
             here->BJTicVBE = value->rValue;
             here->BJTicVBEGiven = TRUE;

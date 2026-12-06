@@ -17,6 +17,8 @@ model_max_numnodes(int type)
 {
     if (type == INPtypelook("VBIC"))
         return 5;
+    if (type == INPtypelook("BJT"))
+        return 5;   /* c b e [s] [dT], dT: thermal node */
 #ifdef OSDI
     /* Verilog-A module, e.g. bound to a bipolar level with osdi_bind */
     if (ft_sim->devices[type]->registry_entry)
@@ -29,7 +31,7 @@ model_max_numnodes(int type)
 void INP2Q(CKTcircuit *ckt, INPtables * tab, struct card *current, CKTnode *gnode)
 {
 
-    /* Qname <node> <node> <node> [<node>] <model> [<val>] [OFF]
+    /* Qname <node> <node> <node> [<node> [<node>]] <model> [<val>] [OFF]
      *       [IC=<val>,<val>] */
 
     int type;                   /* the type the model says it is */
@@ -38,6 +40,7 @@ void INP2Q(CKTcircuit *ckt, INPtables * tab, struct card *current, CKTnode *gnod
     const int max_i = 7;
     CKTnode *node[7];
     bool is_osdi = FALSE;
+    bool is_bjt;                /* BJT: thermal node may stay unconnected */
     int error;                  /* error code temporary */
     int numnodes;               /* flag indicating 4 or 5 nodes */
     GENinstance *fast;          /* pointer to the actual instance */
@@ -85,7 +88,13 @@ void INP2Q(CKTcircuit *ckt, INPtables * tab, struct card *current, CKTnode *gnod
 #ifdef OSDI
     is_osdi = ft_sim->devices[thismodel->INPmodType]->registry_entry != NULL;
 #endif
-    if (is_osdi) {
+    is_bjt = thismodel->INPmodType == INPtypelook("BJT");
+    if (is_bjt) {
+        /* BJT: tie a missing substrate to ground; a missing thermal
+           node dT stays unconnected (-1), as for the diode */
+        if (i == 3)
+            node[i++] = gnode;
+    } else if (is_osdi) {
         /* Verilog-A module: tie a missing substrate (4th terminal) to
            ground; further terminals (thermal node) stay internal, so
            that self-heating acts as with N instances */
@@ -126,8 +135,8 @@ void INP2Q(CKTcircuit *ckt, INPtables * tab, struct card *current, CKTnode *gnod
     IFC(newInstance, (ckt, mdfast, &fast, name));
     for (i = 0; i < numnodes; i++)
         IFC(bindNode, (ckt, fast, i + 1, node[i]));
-    /* unconnected terminals of a Verilog-A module */
-    for (; is_osdi && i < model_numnodes; i++)
+    /* unconnected terminals of a Verilog-A module or the BJT thermal node */
+    for (; (is_osdi || is_bjt) && i < model_numnodes; i++)
         GENnode(fast)[i] = -1;
 
 #ifdef OSDI

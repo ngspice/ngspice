@@ -21,12 +21,14 @@ IFparm BJTpTable[] = { /* parameters */
  IOPU("areab",   BJT_AREAB,          IF_REAL,    "Base area factor"),
  IOPU("areac",   BJT_AREAC,          IF_REAL,    "Collector area factor"), 
  IOPU("m",       BJT_M,              IF_REAL,   "Parallel Multiplier"),
+ IOP("thermal",  BJT_THERMAL,        IF_FLAG,    "Self-heating mode selector"),
  IP("ic",        BJT_IC,             IF_REALVEC, "Initial condition vector"),
  IP("sens_area", BJT_AREA_SENS,IF_FLAG, "flag to request sensitivity WRT area"),
  OPU("colnode",  BJT_QUEST_COLNODE,  IF_INTEGER, "Number of collector node"),
  OPU("basenode", BJT_QUEST_BASENODE, IF_INTEGER, "Number of base node"),
  OPU("emitnode", BJT_QUEST_EMITNODE, IF_INTEGER, "Number of emitter node"),
  OPU("substnode",BJT_QUEST_SUBSTNODE,IF_INTEGER, "Number of substrate node"),
+ OPU("tempnode", BJT_QUEST_TEMPNODE, IF_INTEGER, "Number of thermal node (delta T)"),
  OPU("colprimenode",BJT_QUEST_COLPRIMENODE,IF_INTEGER,
 						"Internal collector node"),
  OPU("colcxnode",BJT_QUEST_COLLCXNODE,IF_INTEGER,
@@ -230,14 +232,16 @@ IFparm BJTmPTable[] = { /* model parameters */
  IOP("ic_max", BJT_MOD_IC_MAX, IF_REAL, "maximum collector current"),
  IOP("ib_max", BJT_MOD_IB_MAX, IF_REAL, "maximum base current"),
  IOP("te_max", BJT_MOD_TE_MAX, IF_REAL, "maximum temperature"),
- IOP("rth0", BJT_MOD_RTH0, IF_REAL, "thermal resistance juntion to ambient"),
+ IOP("rth0", BJT_MOD_RTH0, IF_REAL, "thermal resistance junction to ambient"),
+ IOP("cth0", BJT_MOD_CTH0, IF_REAL, "thermal capacitance junction to ambient"),
 };
 
 char *BJTnames[] = {
     "collector",
     "base",
     "emitter",
-    "substrate"
+    "substrate",
+    "dT"
 };
 
 

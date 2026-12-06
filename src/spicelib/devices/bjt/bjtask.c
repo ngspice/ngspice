@@ -54,6 +54,9 @@ BJTask(CKTcircuit *ckt, GENinstance *instPtr, int which, IFvalue *value, IFvalue
         case BJT_M:
             value->rValue = here->BJTm;
             return(OK);    
+        case BJT_THERMAL:
+            value->iValue = here->BJTthermal;
+            return(OK);
         case BJT_OFF:
             value->iValue = here->BJToff;
             return(OK);
@@ -86,6 +89,9 @@ BJTask(CKTcircuit *ckt, GENinstance *instPtr, int which, IFvalue *value, IFvalue
             return(OK);
         case BJT_QUEST_EMITPRIMENODE:
             value->iValue = here->BJTemitPrimeNode;
+            return(OK);
+        case BJT_QUEST_TEMPNODE:
+            value->iValue = here->BJTtempNode;
             return(OK);
         case BJT_QUEST_VBE:
             value->rValue = *(ckt->CKTstate0 + here->BJTvbe);

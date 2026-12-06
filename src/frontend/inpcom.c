@@ -5428,8 +5428,8 @@ int get_number_terminals(char *c)
             return i - j - 2;
             break;
         case 'q': /* recognition of 3, 4 or 5 terminal bjt's needed */
-            /* QXXXXXXX NC NB NE <NS> <NT> MNAME <AREA> <OFF> <IC=VBE, VCE>
-             * <TEMP=T> */
+            /* QXXXXXXX NC NB NE <NS> <NT> MNAME <AREA> <OFF> <THERMAL>
+             * <IC=VBE, VCE> <TEMP=T> */
             /* 12 tokens maximum */
         {
             char *name[12];
@@ -5446,6 +5446,10 @@ int get_number_terminals(char *c)
                     continue;
                 }
                 if (search_plain_identifier(name[i], "off")) {
+                    j++;
+                }
+                /* self-heating flag of the BJT */
+                if (search_plain_identifier(name[i], "thermal")) {
                     j++;
                 }
 #ifdef CIDER
