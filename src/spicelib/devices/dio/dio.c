@@ -165,7 +165,7 @@ IFparm DIOmPTable[] = { /* model parameters */
 char *DIOnames[] = {
     "D+",
     "D-",
-    "Tj"
+    "dT"
 };
 
 int DIOnSize = NUMELEMS(DIOnames);
