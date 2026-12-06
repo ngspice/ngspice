@@ -420,10 +420,12 @@ BJTsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
         if(!model->BJTteMaxGiven) {
             model->BJTteMax = 1e99;
         }
-        /* self-heating: RTH0 also serves the SOA check (derating) */
+        /* self-heating: RTH0 also serves the SOA check (derating);
+           RTH0 = 0 means no thermal resistance (no self-heating) */
         if(model->BJTrth0Given && model->BJTrth0 <= 0.0) {
-            fprintf(stderr, "Warning: %s: RTH0 = %g <= 0 - ignored\n",
-                    model->BJTmodName, model->BJTrth0);
+            if (model->BJTrth0 < 0.0)
+                fprintf(stderr, "Warning: %s: RTH0 = %g < 0 - ignored\n",
+                        model->BJTmodName, model->BJTrth0);
             model->BJTrth0Given = FALSE;
         }
         if(!model->BJTrth0Given) {
@@ -596,6 +598,7 @@ do { if((here->ptr = SMPmakeElt(matrix, here->first, here->second)) == NULL){\
                 TSTALLOC(BJTbasePrimeTempPtr, BJTbasePrimeNode, BJTtempNode);
                 TSTALLOC(BJTemitPrimeTempPtr, BJTemitPrimeNode, BJTtempNode);
                 TSTALLOC(BJTsubstTempPtr,     BJTsubstNode,     BJTtempNode);
+                TSTALLOC(BJTsubstConTempPtr,  BJTsubstConNode,  BJTtempNode);
                 /* dissipated power, depends on all terminal voltages */
                 TSTALLOC(BJTtempColPtr,       BJTtempNode,      BJTcolNode);
                 TSTALLOC(BJTtempBasePtr,      BJTtempNode,      BJTbaseNode);
@@ -605,6 +608,7 @@ do { if((here->ptr = SMPmakeElt(matrix, here->first, here->second)) == NULL){\
                 TSTALLOC(BJTtempBasePrimePtr, BJTtempNode,      BJTbasePrimeNode);
                 TSTALLOC(BJTtempEmitPrimePtr, BJTtempNode,      BJTemitPrimeNode);
                 TSTALLOC(BJTtempSubstPtr,     BJTtempNode,      BJTsubstNode);
+                TSTALLOC(BJTtempSubstConPtr,  BJTtempNode,      BJTsubstConNode);
                 TSTALLOC(BJTtempTempPtr,      BJTtempNode,      BJTtempNode);
             }
         }

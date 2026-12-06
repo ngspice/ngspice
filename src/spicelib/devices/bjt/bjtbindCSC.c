@@ -73,6 +73,7 @@ BJTbindCSC (GENmodel *inModel, CKTcircuit *ckt)
                 CREATE_KLU_BINDING_TABLE(BJTbasePrimeTempPtr,   BJTbasePrimeTempBinding,   BJTbasePrimeNode,  BJTtempNode);
                 CREATE_KLU_BINDING_TABLE(BJTemitPrimeTempPtr,   BJTemitPrimeTempBinding,   BJTemitPrimeNode,  BJTtempNode);
                 CREATE_KLU_BINDING_TABLE(BJTsubstTempPtr,       BJTsubstTempBinding,       BJTsubstNode,      BJTtempNode);
+                CREATE_KLU_BINDING_TABLE(BJTsubstConTempPtr,    BJTsubstConTempBinding,    BJTsubstConNode,    BJTtempNode);
                 CREATE_KLU_BINDING_TABLE(BJTtempColPtr,         BJTtempColBinding,         BJTtempNode,       BJTcolNode);
                 CREATE_KLU_BINDING_TABLE(BJTtempBasePtr,        BJTtempBaseBinding,        BJTtempNode,       BJTbaseNode);
                 CREATE_KLU_BINDING_TABLE(BJTtempEmitPtr,        BJTtempEmitBinding,        BJTtempNode,       BJTemitNode);
@@ -81,6 +82,7 @@ BJTbindCSC (GENmodel *inModel, CKTcircuit *ckt)
                 CREATE_KLU_BINDING_TABLE(BJTtempBasePrimePtr,   BJTtempBasePrimeBinding,   BJTtempNode,       BJTbasePrimeNode);
                 CREATE_KLU_BINDING_TABLE(BJTtempEmitPrimePtr,   BJTtempEmitPrimeBinding,   BJTtempNode,       BJTemitPrimeNode);
                 CREATE_KLU_BINDING_TABLE(BJTtempSubstPtr,       BJTtempSubstBinding,       BJTtempNode,       BJTsubstNode);
+                CREATE_KLU_BINDING_TABLE(BJTtempSubstConPtr,    BJTtempSubstConBinding,    BJTtempNode,        BJTsubstConNode);
                 CREATE_KLU_BINDING_TABLE(BJTtempTempPtr,        BJTtempTempBinding,        BJTtempNode,       BJTtempNode);
             }
         }
@@ -151,6 +153,7 @@ BJTbindCSCComplex (GENmodel *inModel, CKTcircuit *ckt)
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTbasePrimeTempPtr,   BJTbasePrimeTempBinding,   BJTbasePrimeNode,  BJTtempNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTemitPrimeTempPtr,   BJTemitPrimeTempBinding,   BJTemitPrimeNode,  BJTtempNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTsubstTempPtr,       BJTsubstTempBinding,       BJTsubstNode,      BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTsubstConTempPtr,    BJTsubstConTempBinding,    BJTsubstConNode,    BJTtempNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempColPtr,         BJTtempColBinding,         BJTtempNode,       BJTcolNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempBasePtr,        BJTtempBaseBinding,        BJTtempNode,       BJTbaseNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempEmitPtr,        BJTtempEmitBinding,        BJTtempNode,       BJTemitNode);
@@ -159,6 +162,7 @@ BJTbindCSCComplex (GENmodel *inModel, CKTcircuit *ckt)
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempBasePrimePtr,   BJTtempBasePrimeBinding,   BJTtempNode,       BJTbasePrimeNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempEmitPrimePtr,   BJTtempEmitPrimeBinding,   BJTtempNode,       BJTemitPrimeNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempSubstPtr,       BJTtempSubstBinding,       BJTtempNode,       BJTsubstNode);
+                CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempSubstConPtr,    BJTtempSubstConBinding,    BJTtempNode,        BJTsubstConNode);
                 CONVERT_KLU_BINDING_TABLE_TO_COMPLEX(BJTtempTempPtr,        BJTtempTempBinding,        BJTtempNode,       BJTtempNode);
             }
         }
@@ -229,6 +233,7 @@ BJTbindCSCComplexToReal (GENmodel *inModel, CKTcircuit *ckt)
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTbasePrimeTempPtr,   BJTbasePrimeTempBinding,   BJTbasePrimeNode,  BJTtempNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTemitPrimeTempPtr,   BJTemitPrimeTempBinding,   BJTemitPrimeNode,  BJTtempNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTsubstTempPtr,       BJTsubstTempBinding,       BJTsubstNode,      BJTtempNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTsubstConTempPtr,    BJTsubstConTempBinding,    BJTsubstConNode,    BJTtempNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempColPtr,         BJTtempColBinding,         BJTtempNode,       BJTcolNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempBasePtr,        BJTtempBaseBinding,        BJTtempNode,       BJTbaseNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempEmitPtr,        BJTtempEmitBinding,        BJTtempNode,       BJTemitNode);
@@ -237,6 +242,7 @@ BJTbindCSCComplexToReal (GENmodel *inModel, CKTcircuit *ckt)
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempBasePrimePtr,   BJTtempBasePrimeBinding,   BJTtempNode,       BJTbasePrimeNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempEmitPrimePtr,   BJTtempEmitPrimeBinding,   BJTtempNode,       BJTemitPrimeNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempSubstPtr,       BJTtempSubstBinding,       BJTtempNode,       BJTsubstNode);
+                CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempSubstConPtr,    BJTtempSubstConBinding,    BJTtempNode,        BJTsubstConNode);
                 CONVERT_KLU_BINDING_TABLE_TO_REAL(BJTtempTempPtr,        BJTtempTempBinding,        BJTtempNode,       BJTtempNode);
             }
         }

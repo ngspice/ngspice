@@ -122,6 +122,52 @@ typedef struct sBJTinstance {
     double BJTtepiSatVoltage;   /* temperature adjusted QS VO */
     double BJTtepiDoping;   /* temperature adjusted QS GAMMA */
 
+    /* self-heating: temperature derivatives of the temperature adjusted
+       parameters, computed by BJTtempUpdate() */
+    double BJTtSatCur_dT;
+    double BJTBEtSatCur_dT;
+    double BJTBCtSatCur_dT;
+    double BJTtSubSatCur_dT;
+    double BJTtBetaF_dT;
+    double BJTtBetaR_dT;
+    double BJTtBEleakCur_dT;
+    double BJTtBCleakCur_dT;
+    double BJTtcollectorConduct_dT;
+    double BJTtemitterConduct_dT;
+    double BJTtbaseResist_dT;
+    double BJTtbaseCurrentHalfResist_dT;
+    double BJTtminBaseResist_dT;
+    double BJTtinvEarlyVoltF_dT;
+    double BJTtinvEarlyVoltR_dT;
+    double BJTtinvRollOffF_dT;
+    double BJTtinvRollOffR_dT;
+    double BJTtemissionCoeffF_dT;
+    double BJTtemissionCoeffR_dT;
+    double BJTtleakBEemissionCoeff_dT;
+    double BJTtleakBCemissionCoeff_dT;
+    double BJTtemissionCoeffS_dT;
+    double BJTtintCollResist_dT;
+    double BJTtepiSatVoltage_dT;
+    double BJTtepiDoping_dT;
+
+    /* self-heating: operating point quantities of the thermal network,
+       stored by BJTload for the small signal analyses */
+    double BJTpdiss;        /* dissipated power (per device, without m) */
+    double BJTdIc_dT;       /* d(intrinsic collector current)/dT */
+    double BJTdIb_dT;       /* d(intrinsic base current)/dT */
+    double BJTdIsub_dT;     /* d(substrate diode current)/dT */
+    double BJTdIrci_dT;     /* d(quasi-saturation current)/dT */
+    double BJTdgx_dT;       /* d(base conductance)/dT */
+    double BJTdPdT;         /* d(dissipated power)/dT */
+    double BJTdPdVbe;       /* d(dissipated power)/d(branch voltages) */
+    double BJTdPdVbc;
+    double BJTdPdVbcx;
+    double BJTdPdVrci;
+    double BJTdPdVsub;
+    double BJTdPdVbb;
+    double BJTdPdVccx;
+    double BJTdPdVee;
+
     double *BJTcollCollCXPtr;    /* pointer to sparse matrix at
                              * (collector,collector cx) */
     double *BJTbaseBasePrimePtr;    /* pointer to sparse matrix at
@@ -194,6 +240,7 @@ typedef struct sBJTinstance {
     double *BJTbasePrimeTempPtr;
     double *BJTemitPrimeTempPtr;
     double *BJTsubstTempPtr;
+    double *BJTsubstConTempPtr;
     /* self-heating: row of the thermal node (dissipated power) */
     double *BJTtempColPtr;
     double *BJTtempBasePtr;
@@ -203,6 +250,7 @@ typedef struct sBJTinstance {
     double *BJTtempBasePrimePtr;
     double *BJTtempEmitPrimePtr;
     double *BJTtempSubstPtr;
+    double *BJTtempSubstConPtr;
     double *BJTtempTempPtr;
 
     unsigned BJToff         :1;   /* 'off' flag for bjt */
@@ -383,6 +431,7 @@ typedef struct sBJTinstance {
     BindElement *BJTbasePrimeTempBinding ;
     BindElement *BJTemitPrimeTempBinding ;
     BindElement *BJTsubstTempBinding ;
+    BindElement *BJTsubstConTempBinding ;
     BindElement *BJTtempColBinding ;
     BindElement *BJTtempBaseBinding ;
     BindElement *BJTtempEmitBinding ;
@@ -391,6 +440,7 @@ typedef struct sBJTinstance {
     BindElement *BJTtempBasePrimeBinding ;
     BindElement *BJTtempEmitPrimeBinding ;
     BindElement *BJTtempSubstBinding ;
+    BindElement *BJTtempSubstConBinding ;
     BindElement *BJTtempTempBinding ;
 #endif
 
@@ -933,6 +983,8 @@ enum {
     BJT_MOD_EXCESSPHASEFACTOR,
     BJT_MOD_TYPE,
 };
+
+void BJTtempUpdate(BJTmodel *model, BJTinstance *here, double Temp, CKTcircuit *ckt);
 
 #include "bjtext.h"
 #endif /*BJT*/

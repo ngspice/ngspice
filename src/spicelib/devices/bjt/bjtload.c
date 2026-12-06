@@ -106,6 +106,7 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
     double vce;
     double vsub=0.0;
     double vt;
+    double gcth = 0.0, ceqqth = 0.0;   /* thermal capacitance companion */
     double vtc;
     double vte;
     double vtn;
@@ -127,6 +128,13 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
     int SenCond=0;
     double m;
     int ttype;
+    /* self-heating */
+    int selfheat;
+    int Check_th;
+    double Temp, delTemp;
+    double vtn_dT, vte_dT, vtc_dT, vts_dT;
+    double cbe_dT, cben_dT, cbc_dT, cbcn_dT, cdsub_dT, cex_dT;
+    double q1_dT, qb_dT, cc_dT, cb_dT, gx_dT, Irci_dT;
 
     /*  loop through all the models */
     for( ; model != NULL; model = BJTnextModel(model)) {
@@ -137,7 +145,13 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
         for (here = BJTinstances(model); here != NULL ;
                 here=BJTnextInstance(here)) {
 
-            vt = here->BJTtemp * CONSTKoverQ;
+            selfheat = BJTselfheat(here);
+            Check_th = 0;
+            gcth = 0.0;
+            ceqqth = 0.0;
+            Temp = here->BJTtemp;
+            delTemp = 0.0;
+            vt = Temp * CONSTKoverQ;
 
             m = here->BJTm;
 
@@ -159,6 +173,7 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
             double vrci=0.0, delvrci=0.0;
             double Irci=0.0, Irci_Vrci=0.0, Irci_Vbci=0.0, Irci_Vbcx=0.0;
             double Qbci=0.0, Qbci_Vbci=0.0, Qbcx=0.0, Qbcx_Vbcx=0.0, gbcx=0.0, cbcx=0.0;
+            cdsub_dT=0.0; Irci_dT=0.0; gx_dT=0.0;
             /*
              *   dc model paramters
              */
@@ -177,6 +192,8 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                     vbc = *(ckt->CKTstate1 + here->BJTvbc);
                     vbcx = *(ckt->CKTstate1 + here->BJTvbcx);
                     vrci = *(ckt->CKTstate1 + here->BJTvrci);
+                    if (selfheat)
+                        delTemp = *(ckt->CKTstate1 + here->BJTdeltemp);
                     vbx=model->BJTtype*(
                         *(ckt->CKTrhsOp+here->BJTbaseNode)-
                         *(ckt->CKTrhsOp+here->BJTcolPrimeNode));
@@ -189,6 +206,8 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                     vbc = *(ckt->CKTstate0 + here->BJTvbc);
                     vbcx = *(ckt->CKTstate0 + here->BJTvbcx);
                     vrci = *(ckt->CKTstate0 + here->BJTvrci);
+                    if (selfheat)
+                        delTemp = *(ckt->CKTstate0 + here->BJTdeltemp);
                     if((ckt->CKTsenInfo->SENmode == DCSEN)||
                         (ckt->CKTsenInfo->SENmode == TRANSEN)){
                         vbx=model->BJTtype*(
@@ -219,6 +238,8 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                 vbc= *(ckt->CKTstate0 + here->BJTvbc);
                 vbcx= *(ckt->CKTstate0 + here->BJTvbcx);
                 vrci = *(ckt->CKTstate0 + here->BJTvrci);
+                if (selfheat)
+                    delTemp = *(ckt->CKTstate0 + here->BJTdeltemp);
                 vbx=model->BJTtype*(
                     *(ckt->CKTrhsOld+here->BJTbaseNode)-
                     *(ckt->CKTrhsOld+here->BJTcolPrimeNode));
@@ -231,6 +252,8 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                 vbcx = *(ckt->CKTstate1 + here->BJTvbcx);
                 vrci = *(ckt->CKTstate1 + here->BJTvrci);
                 vbx = *(ckt->CKTstate1 + here->BJTvbx);
+                if (selfheat)
+                    delTemp = *(ckt->CKTstate1 + here->BJTdeltemp);
                 vsub=ttype*(
                     *(ckt->CKTrhsOld+here->BJTsubstNode)-
                     *(ckt->CKTrhsOld+here->BJTsubstConNode));
@@ -307,6 +330,12 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                             *(ckt->CKTstate1 + here->BJTirci_Vbci);
                     *(ckt->CKTstate0 + here->BJTirci_Vbcx) =
                             *(ckt->CKTstate1 + here->BJTirci_Vbcx);
+                    if (selfheat) {
+                        *(ckt->CKTstate0 + here->BJTdeltemp) =
+                                *(ckt->CKTstate1 + here->BJTdeltemp);
+                        delTemp = (1+xfact) * *(ckt->CKTstate1 + here->BJTdeltemp)-
+                                xfact * *(ckt->CKTstate2 + here->BJTdeltemp);
+                    }
                 } else {
 #endif /* PREDICTOR */
                     /*
@@ -330,6 +359,8 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                     vsub=ttype*(
                         *(ckt->CKTrhsOld+here->BJTsubstNode)-
                         *(ckt->CKTrhsOld+here->BJTsubstConNode));
+                    if (selfheat)
+                        delTemp = *(ckt->CKTrhsOld + here->BJTtempNode);
 #ifndef PREDICTOR
                 }
 #endif /* PREDICTOR */
@@ -352,7 +383,7 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                  * if the average compiler could handle it, but many
                  * find the expression too complicated, thus the split.
                  */
-                if( (ckt->CKTbypass) &&
+                if( (ckt->CKTbypass) && !selfheat &&
                         (!(ckt->CKTmode & MODEINITPRED)) &&
                         (fabs(delvbe) < (ckt->CKTreltol*MAX(fabs(vbe),
                             fabs(*(ckt->CKTstate0 + here->BJTvbe)))+
@@ -426,65 +457,105 @@ BJTload(GENmodel *inModel, CKTcircuit *ckt)
                 }
                 if (ichk1 == 1) icheck=1;
                 vrci = vbc - vbcx; /* in case vbc was limited */
+                if (selfheat) {
+                    delTemp = DEVlimitlog(delTemp,
+                            *(ckt->CKTstate0 + here->BJTdeltemp), 100, &Check_th);
+                    if (Check_th == 1) icheck=1;
+                }
             }
             /*
              *   determine dc current and derivitives
              */
-next1:      vtn=vt*here->BJTtemissionCoeffF;
+next1:
+            if (selfheat) {
+                /* device temperature of this iteration: all temperature
+                   adjusted parameters and their derivatives */
+                Temp = here->BJTtemp + delTemp;
+                BJTtempUpdate(model, here, Temp, ckt);
+                vt = Temp * CONSTKoverQ;
+                rbpi = here->BJTtbaseResist-here->BJTtminBaseResist;
+                vte = here->BJTtleakBEemissionCoeff*vt;
+                vtc = here->BJTtleakBCemissionCoeff*vt;
+            }
+            /* d(n*vt)/dT */
+            vtn_dT = CONSTKoverQ*here->BJTtemissionCoeffF + vt*here->BJTtemissionCoeffF_dT;
+            vte_dT = CONSTKoverQ*here->BJTtleakBEemissionCoeff + vt*here->BJTtleakBEemissionCoeff_dT;
+            vtc_dT = CONSTKoverQ*here->BJTtleakBCemissionCoeff + vt*here->BJTtleakBCemissionCoeff_dT;
+
+            vtn=vt*here->BJTtemissionCoeffF;
 
             if(vbe >= -3*vtn){
                 evbe=exp(vbe/vtn);
                 cbe=here->BJTBEtSatCur*(evbe-1);
                 gbe=here->BJTBEtSatCur*evbe/vtn;
+                cbe_dT=here->BJTBEtSatCur_dT*(evbe-1)
+                       - here->BJTBEtSatCur*evbe*vbe*vtn_dT/(vtn*vtn);
             } else {
                 arg=3*vtn/(vbe*CONSTe);
                 arg = arg * arg * arg;
                 cbe = -here->BJTBEtSatCur*(1+arg);
                 gbe = here->BJTBEtSatCur*3*arg/vbe;
+                cbe_dT = -here->BJTBEtSatCur_dT*(1+arg)
+                         - here->BJTBEtSatCur*3*arg*vtn_dT/vtn;
             }
             if (here->BJTtBEleakCur == 0) {
                 cben=0;
                 gben=0;
+                cben_dT=0;
             } else {
                 if(vbe >= -3*vte){
                     evben=exp(vbe/vte);
                     cben=here->BJTtBEleakCur*(evben-1);
                     gben=here->BJTtBEleakCur*evben/vte;
+                    cben_dT=here->BJTtBEleakCur_dT*(evben-1)
+                            - here->BJTtBEleakCur*evben*vbe*vte_dT/(vte*vte);
                 } else {
                     arg=3*vte/(vbe*CONSTe);
                     arg = arg * arg * arg;
                     cben = -here->BJTtBEleakCur*(1+arg);
                     gben = here->BJTtBEleakCur*3*arg/vbe;
+                    cben_dT = -here->BJTtBEleakCur_dT*(1+arg)
+                              - here->BJTtBEleakCur*3*arg*vte_dT/vte;
                 }
             }
             gben+=ckt->CKTgmin;
             cben+=ckt->CKTgmin*vbe;
 
             vtn=vt*here->BJTtemissionCoeffR;
+            vtn_dT = CONSTKoverQ*here->BJTtemissionCoeffR + vt*here->BJTtemissionCoeffR_dT;
 
             if(vbc >= -3*vtn) {
                 evbc=exp(vbc/vtn);
                 cbc=here->BJTBCtSatCur*(evbc-1);
                 gbc=here->BJTBCtSatCur*evbc/vtn;
+                cbc_dT=here->BJTBCtSatCur_dT*(evbc-1)
+                       - here->BJTBCtSatCur*evbc*vbc*vtn_dT/(vtn*vtn);
             } else {
                 arg=3*vtn/(vbc*CONSTe);
                 arg = arg * arg * arg;
                 cbc = -here->BJTBCtSatCur*(1+arg);
                 gbc = here->BJTBCtSatCur*3*arg/vbc;
+                cbc_dT = -here->BJTBCtSatCur_dT*(1+arg)
+                         - here->BJTBCtSatCur*3*arg*vtn_dT/vtn;
             }
             if (here->BJTtBCleakCur == 0) {
                 cbcn=0;
                 gbcn=0;
+                cbcn_dT=0;
             } else {
                 if(vbc >= -3*vtc) {
                     evbcn=exp(vbc/vtc);
                     cbcn=here->BJTtBCleakCur*(evbcn-1);
                     gbcn=here->BJTtBCleakCur*evbcn/vtc;
+                    cbcn_dT=here->BJTtBCleakCur_dT*(evbcn-1)
+                            - here->BJTtBCleakCur*evbcn*vbc*vtc_dT/(vtc*vtc);
                 } else {
                     arg=3*vtc/(vbc*CONSTe);
                     arg = arg * arg * arg;
                     cbcn = -here->BJTtBCleakCur*(1+arg);
                     gbcn = here->BJTtBCleakCur*3*arg/vbc;
+                    cbcn_dT = -here->BJTtBCleakCur_dT*(1+arg)
+                              - here->BJTtBCleakCur*3*arg*vtc_dT/vtc;
                 }
             }
             gbcn+=ckt->CKTgmin;
@@ -492,15 +563,21 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
 
             if (model->BJTsubSatCurGiven) {
                 vts=vt*here->BJTtemissionCoeffS;
+                vts_dT = CONSTKoverQ*here->BJTtemissionCoeffS + vt*here->BJTtemissionCoeffS_dT;
                 if(vsub <= -3*vts) {
                     arg=3*vts/(vsub*CONSTe);
                     arg = arg * arg * arg;
                     gdsub = here->BJTtSubSatCur*3*arg/vsub+ckt->CKTgmin;
                     cdsub = -here->BJTtSubSatCur*(1+arg)+ckt->CKTgmin*vsub;
+                    cdsub_dT = -here->BJTtSubSatCur_dT*(1+arg)
+                               - here->BJTtSubSatCur*3*arg*vts_dT/vts;
                 } else {
                     evsub = exp(MIN(MAX_EXP_ARG,vsub/vts));
                     gdsub = here->BJTtSubSatCur*evsub/vts + ckt->CKTgmin;
                     cdsub = here->BJTtSubSatCur*(evsub-1) + ckt->CKTgmin*vsub;
+                    cdsub_dT = here->BJTtSubSatCur_dT*(evsub-1);
+                    if (vsub/vts < MAX_EXP_ARG)
+                        cdsub_dT -= here->BJTtSubSatCur*evsub*vsub*vts_dT/(vts*vts);
                 }
             } else {
                 gdsub = ckt->CKTgmin;
@@ -518,10 +595,16 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                    PSpice form: Q = QCO*(K(v) - 1 - GAMMA/2), which is about
                    zero at zero bias. */
                 double Kbci,Kbci_Vbci,Kbcx,Kbcx_Vbcx,Q0;
+                double Kbci_dT, Kbcx_dT;
                 Kbci = sqrt(1+here->BJTtepiDoping*exp(vbc/vt));
                 Kbci_Vbci = here->BJTtepiDoping*exp(vbc/vt)/(2*vt*Kbci);
                 Kbcx = sqrt(1+here->BJTtepiDoping*exp(vbcx/vt));
                 Kbcx_Vbcx = here->BJTtepiDoping*exp(vbcx/vt)/(2*vt*Kbcx);
+                /* d/dT of gamma(T)*exp(v/vt(T)) */
+                Kbci_dT = exp(vbc/vt)*(here->BJTtepiDoping_dT
+                          - here->BJTtepiDoping*vbc*CONSTKoverQ/(vt*vt))/(2*Kbci);
+                Kbcx_dT = exp(vbcx/vt)*(here->BJTtepiDoping_dT
+                          - here->BJTtepiDoping*vbcx*CONSTKoverQ/(vt*vt))/(2*Kbcx);
 
                 double qco = model->BJTepiCharge
                              * ((model->BJTsubs == VERTICAL)
@@ -570,19 +653,36 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                                 - Iohm*quot_Vrci/(quot*quot)) + ckt->CKTgmin;
                     Irci_Vbci = here->BJTtepiSatVoltage*Iohm_Vbci/quot;
                     Irci_Vbcx = here->BJTtepiSatVoltage*Iohm_Vbcx/quot;
+
+                    {   /* temperature derivative */
+                        double xvar1_dT, Vcorr_dT, Iohm_dT;
+                        xvar1_dT = Kbci_dT/(1+Kbci) - Kbcx_dT/(1+Kbcx);
+                        Vcorr_dT = CONSTKoverQ*(Kbci - Kbcx - xvar1)
+                                   + vt*(Kbci_dT - Kbcx_dT - xvar1_dT);
+                        Iohm_dT = (Vcorr_dT - Iohm*here->BJTtintCollResist_dT)
+                                  /here->BJTtintCollResist;
+                        Irci_dT = (here->BJTtepiSatVoltage_dT*Iohm
+                                   + here->BJTtepiSatVoltage*Iohm_dT)/quot
+                                  - here->BJTtepiSatVoltage*Iohm
+                                    *here->BJTtepiSatVoltage_dT/(quot*quot);
+                    }
                 } else {
                     Irci = vrci/here->BJTtintCollResist + ckt->CKTgmin*vrci;
                     Irci_Vrci = 1/here->BJTtintCollResist + ckt->CKTgmin;
                     Irci_Vbci = 0.0;
                     Irci_Vbcx = 0.0;
+                    Irci_dT = -vrci*here->BJTtintCollResist_dT
+                              /(here->BJTtintCollResist*here->BJTtintCollResist);
                 }
             }
             /*
              *   determine base charge terms
              */
             q1=1/(1-here->BJTtinvEarlyVoltF*vbc-here->BJTtinvEarlyVoltR*vbe);
+            q1_dT=q1*q1*(here->BJTtinvEarlyVoltF_dT*vbc+here->BJTtinvEarlyVoltR_dT*vbe);
             if(here->BJTtinvRollOffF == 0 && here->BJTtinvRollOffR == 0) {
                 qb=q1;
+                qb_dT=q1_dT;
                 dqbdve=q1*qb*here->BJTtinvEarlyVoltR;
                 dqbdvc=q1*qb*here->BJTtinvEarlyVoltF;
             } else {
@@ -595,6 +695,18 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                     if(arg != 0) sqarg=pow(arg,model->BJTnkf);
                 }
                 qb=q1*(1+sqarg)/2;
+                {   /* temperature derivative */
+                    double q2_dT, sqarg_dT = 0.0;
+                    q2_dT = here->BJTtinvRollOffF_dT*cbe + here->BJTtinvRollOffF*cbe_dT
+                          + here->BJTtinvRollOffR_dT*cbc + here->BJTtinvRollOffR*cbc_dT;
+                    if (arg != 0) {
+                        if(!model->BJTnkfGiven)
+                            sqarg_dT = 4*q2_dT/(2*sqarg);
+                        else
+                            sqarg_dT = 4*q2_dT*model->BJTnkf*sqarg/arg;
+                    }
+                    qb_dT = q1_dT*(1+sqarg)/2 + q1*sqarg_dT/2;
+                }
                 if(!model->BJTnkfGiven) {
                     dqbdve=q1*(qb*here->BJTtinvEarlyVoltR+here->BJTtinvRollOffF*gbe/sqarg);
                     dqbdvc=q1*(qb*here->BJTtinvEarlyVoltF+here->BJTtinvRollOffR*gbc/sqarg);
@@ -610,6 +722,7 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
             cc=0;
             cex=cbe;
             gex=gbe;
+            cex_dT=cbe_dT;
             if(ckt->CKTmode & (MODETRAN | MODEAC) && model->BJTexcessPhaseFactor != 0) {
                 arg1=ckt->CKTdelta/model->BJTexcessPhaseFactor;
                 arg2=3*arg1;
@@ -627,6 +740,7 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                         ckt->CKTdeltaOld[1])/denom;
                 cex=cbe*arg3;
                 gex=gbe*arg3;
+                cex_dT=cbe_dT*arg3;
                 *(ckt->CKTstate0 + here->BJTcexbc)=cc+cex/qb;
             }
             /*
@@ -634,18 +748,100 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
              */
             cc=cc+(cex-cbc)/qb-cbc/here->BJTtBetaR-cbcn;
             cb=cbe/here->BJTtBetaF+cben+cbc/here->BJTtBetaR+cbcn;
+            cc_dT=(cex_dT-cbc_dT)/qb - (cex-cbc)*qb_dT/(qb*qb)
+                  - cbc_dT/here->BJTtBetaR
+                  + cbc*here->BJTtBetaR_dT/(here->BJTtBetaR*here->BJTtBetaR)
+                  - cbcn_dT;
+            cb_dT=cbe_dT/here->BJTtBetaF
+                  - cbe*here->BJTtBetaF_dT/(here->BJTtBetaF*here->BJTtBetaF)
+                  + cben_dT + cbc_dT/here->BJTtBetaR
+                  - cbc*here->BJTtBetaR_dT/(here->BJTtBetaR*here->BJTtBetaR)
+                  + cbcn_dT;
             gx=here->BJTtminBaseResist+rbpi/qb;
+            /* gx holds the base resistance here, gx_dT its derivative */
+            gx_dT=here->BJTtminBaseResist_dT
+                  + (here->BJTtbaseResist_dT-here->BJTtminBaseResist_dT)/qb
+                  - rbpi*qb_dT/(qb*qb);
             if(here->BJTtbaseCurrentHalfResist != 0) {
+                double a_dT = 0.0;
+                if (cb/here->BJTtbaseCurrentHalfResist > 1e-9)
+                    a_dT = (cb_dT - cb*here->BJTtbaseCurrentHalfResist_dT
+                            /here->BJTtbaseCurrentHalfResist)
+                           /here->BJTtbaseCurrentHalfResist;
                 arg1=MAX(cb/here->BJTtbaseCurrentHalfResist,1e-9);
+                {   /* z(a), f(z) = (tan z - z)/(z tan^2 z) and derivatives */
+                    double sq = sqrt(1+14.59025*arg1), sa = sqrt(arg1);
+                    double z = (-1+sq)/2.4317/sa;
+                    double z_a = (14.59025/(2*sq)*sa - (sq-1)/(2*sa))/(2.4317*arg1);
+                    double t = tan(z), t2 = t*t;
+                    double f = (t-z)/(z*t2);
+                    double f_z = (t2*z*t2 - (t-z)*(t2 + 2*z*t*(1+t2)))
+                                 /(z*t2*z*t2);
+                    gx_dT = here->BJTtminBaseResist_dT
+                            + 3*(here->BJTtbaseResist_dT-here->BJTtminBaseResist_dT)*f
+                            + 3*rbpi*f_z*z_a*a_dT;
+                }
                 arg2=(-1+sqrt(1+14.59025*arg1))/2.4317/sqrt(arg1);
                 arg1=tan(arg2);
                 gx=here->BJTtminBaseResist+3*rbpi*(arg1-arg2)/arg2/arg1/arg1;
             }
-            if(gx != 0) gx=1/gx;
+            if(gx != 0) {
+                gx=1/gx;
+                gx_dT=-gx*gx*gx_dT;
+            } else {
+                gx_dT=0.0;
+            }
             gpi=gbe/here->BJTtBetaF+gben;
             gmu=gbc/here->BJTtBetaR+gbcn;
             go=(gbc+(cex-cbc)*dqbdvc/qb)/qb;
             gm=(gex-(cex-cbc)*dqbdve/qb)/qb-go;
+
+            if (selfheat) {
+                /*
+                 * dissipated power: sum of current*voltage of all resistive
+                 * branches (dc values, before the capacitor currents are
+                 * added), its derivatives with respect to the branch
+                 * voltages and to the temperature
+                 */
+                double vce = vbe - vbc;
+                double vbb = *(ckt->CKTrhsOld+here->BJTbaseNode)
+                           - *(ckt->CKTrhsOld+here->BJTbasePrimeNode);
+                double vccx = *(ckt->CKTrhsOld+here->BJTcolNode)
+                            - *(ckt->CKTrhsOld+here->BJTcollCXNode);
+                double vee = *(ckt->CKTrhsOld+here->BJTemitPrimeNode)
+                           - *(ckt->CKTrhsOld+here->BJTemitNode);
+                double gc = here->BJTtcollectorConduct;
+                double ge = here->BJTtemitterConduct;
+                double P, P_T;
+
+                P = cc*vce + cb*vbe + cdsub*vsub
+                    + gx*vbb*vbb + gc*vccx*vccx + ge*vee*vee;
+                P_T = cc_dT*vce + cb_dT*vbe + cdsub_dT*vsub
+                    + gx_dT*vbb*vbb + here->BJTtcollectorConduct_dT*vccx*vccx
+                    + here->BJTtemitterConduct_dT*vee*vee;
+                here->BJTdPdVbe  = (gm+go)*vce + cc + gpi*vbe + cb;
+                here->BJTdPdVbc  = -(go+gmu)*vce - cc + gmu*vbe;
+                here->BJTdPdVbcx = 0.0;
+                here->BJTdPdVrci = 0.0;
+                here->BJTdPdVsub = gdsub*vsub + cdsub;
+                here->BJTdPdVbb  = 2*gx*vbb;
+                here->BJTdPdVccx = 2*gc*vccx;
+                here->BJTdPdVee  = 2*ge*vee;
+                if (model->BJTintCollResistGiven) {
+                    P   += Irci*vrci;
+                    P_T += Irci_dT*vrci;
+                    here->BJTdPdVrci = Irci_Vrci*vrci + Irci;
+                    here->BJTdPdVbc += Irci_Vbci*vrci;
+                    here->BJTdPdVbcx = Irci_Vbcx*vrci;
+                }
+                here->BJTpdiss  = P;
+                here->BJTdPdT   = P_T;
+                here->BJTdIc_dT = cc_dT;
+                here->BJTdIb_dT = cb_dT;
+                here->BJTdIsub_dT = cdsub_dT;
+                here->BJTdIrci_dT = Irci_dT;
+                here->BJTdgx_dT = gx_dT;
+            }
             if( (ckt->CKTmode & (MODEDCTRANCURVE | MODETRAN | MODEAC)) ||
                     ((ckt->CKTmode & MODETRANOP) && (ckt->CKTmode & MODEUIC)) ||
                     (ckt->CKTmode & MODEINITSMSIG)) {
@@ -878,6 +1074,22 @@ next1:      vtn=vt*here->BJTtemissionCoeffF;
                             *(ckt->CKTstate0 + here->BJTcqsub);
                 }
             }
+            /*
+             *      thermal capacitance
+             */
+            if (selfheat && (ckt->CKTmode & MODETRAN)) {
+                *(ckt->CKTstate0 + here->BJTqth) = model->BJTcth0 * delTemp;
+                if(ckt->CKTmode & MODEINITTRAN) {
+                    *(ckt->CKTstate1 + here->BJTqth) =
+                            *(ckt->CKTstate0 + here->BJTqth);
+                }
+                error = NIintegrate(ckt,&gcth,&ceqqth,model->BJTcth0,here->BJTqth);
+                if(error) return(error);
+                if(ckt->CKTmode & MODEINITTRAN) {
+                    *(ckt->CKTstate1 + here->BJTcqth) =
+                            *(ckt->CKTstate0 + here->BJTcqth);
+                }
+            }
 next2:
             *(ckt->CKTstate0 + here->BJTvbe) = vbe;
             *(ckt->CKTstate0 + here->BJTvbc) = vbc;
@@ -902,6 +1114,7 @@ next2:
             *(ckt->CKTstate0 + here->BJTirci_Vrci) = Irci_Vrci;
             *(ckt->CKTstate0 + here->BJTirci_Vbci) = Irci_Vbci;
             *(ckt->CKTstate0 + here->BJTirci_Vbcx) = Irci_Vbcx;
+            *(ckt->CKTstate0 + here->BJTdeltemp) = delTemp;
 
             /* Do not load the Jacobian and the rhs if
                perturbation is being carried out */
@@ -987,6 +1200,84 @@ c           Stamp element: Irci
                 *(here->BJTcollCXcollCXPtr)             += m *  gbcx;
                 *(here->BJTbasePrimeCollCXPtr)          += m * -gbcx;
                 *(here->BJTcollCXBasePrimePtr)          += m * -gbcx;
+            }
+
+            /*
+             *  self-heating
+             */
+            if (selfheat) {
+                double dIc  = model->BJTtype * here->BJTdIc_dT;
+                double dIb  = model->BJTtype * here->BJTdIb_dT;
+                double dIs  = ttype * here->BJTdIsub_dT;
+                double vbb  = *(ckt->CKTrhsOld+here->BJTbaseNode)
+                            - *(ckt->CKTrhsOld+here->BJTbasePrimeNode);
+                double vccx = *(ckt->CKTrhsOld+here->BJTcolNode)
+                            - *(ckt->CKTrhsOld+here->BJTcollCXNode);
+                double vee  = *(ckt->CKTrhsOld+here->BJTemitPrimeNode)
+                            - *(ckt->CKTrhsOld+here->BJTemitNode);
+                double dIrb = here->BJTdgx_dT * vbb;
+                double dIrc = here->BJTtcollectorConduct_dT * vccx;
+                double dIre = here->BJTtemitterConduct_dT * vee;
+                double Abe  = here->BJTdPdVbe, Abc = here->BJTdPdVbc;
+                double Abcx = here->BJTdPdVbcx, Arci = here->BJTdPdVrci;
+                double Asub = here->BJTdPdVsub, Abb = here->BJTdPdVbb;
+                double Accx = here->BJTdPdVccx, Aee = here->BJTdPdVee;
+                int type = model->BJTtype;
+
+                /* temperature dependence of the branch currents:
+                   current leaving node a into the device += dI/dT * dT */
+                *(here->BJTcolPrimeTempPtr)  += m * dIc;
+                *(here->BJTbasePrimeTempPtr) += m * dIb;
+                *(here->BJTemitPrimeTempPtr) += m * (-dIc - dIb);
+                *(ckt->CKTrhs + here->BJTcolPrimeNode)  += m * dIc * delTemp;
+                *(ckt->CKTrhs + here->BJTbasePrimeNode) += m * dIb * delTemp;
+                *(ckt->CKTrhs + here->BJTemitPrimeNode) += m * (-dIc - dIb) * delTemp;
+
+                *(here->BJTsubstTempPtr)    += m * dIs;
+                *(here->BJTsubstConTempPtr) += m * -dIs;
+                *(ckt->CKTrhs + here->BJTsubstNode)    += m * dIs * delTemp;
+                *(ckt->CKTrhs + here->BJTsubstConNode) += m * -dIs * delTemp;
+
+                *(here->BJTbaseTempPtr)      += m * dIrb;
+                *(here->BJTbasePrimeTempPtr) += m * -dIrb;
+                *(ckt->CKTrhs + here->BJTbaseNode)      += m * dIrb * delTemp;
+                *(ckt->CKTrhs + here->BJTbasePrimeNode) += m * -dIrb * delTemp;
+
+                *(here->BJTcolTempPtr)     += m * dIrc;
+                *(here->BJTcollCXTempPtr)  += m * -dIrc;
+                *(ckt->CKTrhs + here->BJTcolNode)    += m * dIrc * delTemp;
+                *(ckt->CKTrhs + here->BJTcollCXNode) += m * -dIrc * delTemp;
+
+                *(here->BJTemitPrimeTempPtr) += m * dIre;
+                *(here->BJTemitTempPtr)      += m * -dIre;
+                *(ckt->CKTrhs + here->BJTemitPrimeNode) += m * dIre * delTemp;
+                *(ckt->CKTrhs + here->BJTemitNode)      += m * -dIre * delTemp;
+
+                if (model->BJTintCollResistGiven) {
+                    double dIrci = type * here->BJTdIrci_dT;
+                    *(here->BJTcollCXTempPtr)   += m * dIrci;
+                    *(here->BJTcolPrimeTempPtr) += m * -dIrci;
+                    *(ckt->CKTrhs + here->BJTcollCXNode)   += m * dIrci * delTemp;
+                    *(ckt->CKTrhs + here->BJTcolPrimeNode) += m * -dIrci * delTemp;
+                }
+
+                /* thermal node: gth*dT + cth*d(dT)/dt - P(v,dT) = 0,
+                   rth0 and cth0 per device, m devices in parallel */
+                *(here->BJTtempBasePrimePtr) += -m * (type*(Abe + Abc + Abcx) - Abb);
+                *(here->BJTtempEmitPrimePtr) += -m * (-type*Abe + Aee);
+                *(here->BJTtempColPrimePtr)  += -m * (-type*Abc - type*Arci);
+                *(here->BJTtempCollCXPtr)    += -m * (-type*Abcx + type*Arci - Accx);
+                *(here->BJTtempBasePtr)      += -m * Abb;
+                *(here->BJTtempColPtr)       += -m * Accx;
+                *(here->BJTtempEmitPtr)      += -m * (-Aee);
+                *(here->BJTtempSubstPtr)     += -m * ttype * Asub;
+                *(here->BJTtempSubstConPtr)  += -m * (-ttype * Asub);
+                *(here->BJTtempTempPtr)      += m * (1/model->BJTrth0 + gcth
+                                                     - here->BJTdPdT);
+                *(ckt->CKTrhs + here->BJTtempNode) += m * (here->BJTpdiss
+                        - Abe*vbe - Abc*vbc - Abcx*vbcx - Arci*vrci - Asub*vsub
+                        - Abb*vbb - Accx*vccx - Aee*vee
+                        - here->BJTdPdT*delTemp - ceqqth);
             }
 
         }
