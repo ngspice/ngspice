@@ -20,7 +20,6 @@
 #include <windows.h>  /* GetFinalPathNameByHandleA */
 #endif
 //// end new for windows///
-#include "../misc/mktemp.h"
 #include "ngparse.h"  /* the ngparse Rust ABI */
 
 /* Worker cores for ngparse.  One core unless ngparse_cores asks for
@@ -184,6 +183,59 @@ char *ngparse_glue_realpath(FILE *fp, const char *filename)
     return copy(filename ? filename : "");
 }
 
+/* Opens a new, uniquely named file in the system temporary folder (TMPDIR or
+ * /tmp, or GetTempPath on Windows), or returns NULL after saying why. */
+static FILE *ngparse_glue_tmpfile(char **path)
+{
+#ifdef _WIN32
+    char dir[MAX_PATH + 1], name[MAX_PATH + 1];
+    DWORD n = GetTempPathA(sizeof dir, dir);
+    FILE *fp;
+
+    if (n == 0 || n > sizeof dir || GetTempFileNameA(dir, "ngp", 0, name) == 0) {
+        fprintf(stderr, "ngparse: cannot create a temporary deck in %s (error %lu)\n",
+                n ? dir : "the temporary folder", (unsigned long) GetLastError());
+        return NULL;
+    }
+    fp = fopen(name, "w");
+    if (!fp) {
+        fprintf(stderr, "ngparse: cannot write the temporary deck %s: %s\n",
+                name, strerror(errno));
+        remove(name);
+        return NULL;
+    }
+    *path = copy(name);
+    return fp;
+#else
+    const char *dir = getenv("TMPDIR");
+    char *name;
+    int fd;
+    FILE *fp;
+
+    if (!dir || !*dir)
+        dir = "/tmp";
+    name = tprintf("%s/ngpXXXXXX", dir);
+    fd = mkstemp(name);
+    if (fd < 0) {
+        fprintf(stderr, "ngparse: cannot create a temporary deck in %s: %s\n",
+                dir, strerror(errno));
+        tfree(name);
+        return NULL;
+    }
+    fp = fdopen(fd, "w");
+    if (!fp) {
+        fprintf(stderr, "ngparse: cannot write the temporary deck %s: %s\n",
+                name, strerror(errno));
+        close(fd);
+        remove(name);
+        tfree(name);
+        return NULL;
+    }
+    *path = name;
+    return fp;
+#endif
+}
+
 char *ngparse_glue_expand(const char *filename)
 {
     NgpDeck *deck;
@@ -221,13 +273,8 @@ char *ngparse_glue_expand(const char *filename)
             fprintf(stderr, "    ... and %zu more\n", drops - 10);
     }
 
-    /* smktemp() is ngspice's portable temp-name helper (see com_xgraph.c). */
-    tmp_path = smktemp("ngp");
-    out = fopen(tmp_path, "w");
+    out = ngparse_glue_tmpfile(&tmp_path);
     if (!out) {
-        fprintf(stderr, "ngparse: cannot write the temporary deck %s: %s\n",
-                tmp_path, strerror(errno));
-        tfree(tmp_path);
         ngparse_deck_free(deck);
         return NULL;
     }

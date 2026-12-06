@@ -87,7 +87,16 @@ INPevaluate(char **line, int *error, int gobble)
                    (*id_end >= '0' && *id_end <= '9') ||
                    *id_end == '_')
                 id_end++;
-            if (*id_end == '\0') {
+            /* A name followed by '=' is a parameter (l=10u on a MOS card),
+             * not a value, even when a .param has the same name. */
+            const char *after = tmpline;
+            while (*after == ' ' || *after == '\t' || *after == '=' ||
+                   *after == '(' || *after == ')' || *after == ',')
+                after++;
+            after += (here - token) + (id_end - id);
+            while (*after == ' ' || *after == '\t')
+                after++;
+            if (*id_end == '\0' && *after != '=') {
                 extern int nupa_get_real(const char *name, double *value);
                 double pv;
                 if (nupa_get_real(id, &pv)) {

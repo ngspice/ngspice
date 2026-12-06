@@ -1700,11 +1700,13 @@ impl SubcktExpander {
         node_map: &HashMap<String, String>,
     ) -> Option<String> {
         let (positional, assign_str) = split_positional(rest);
-        // Need n1, n2, and a value token.
-        if positional.len() < 3 {
-            return None;
-        }
-        let value = &positional[2];
+        // Need n1, n2, and a value: a third token, or `R={eq}` as ngspice also takes.
+        let (value, assign_str) = match positional.len() {
+            0 | 1 => return None,
+            2 => r_assignment(assign_str)?,
+            _ => (positional[2].clone(), assign_str),
+        };
+        let value = &value;
         // Only an expression value (braced/quoted) can be behavioral.
         if !value.contains(['{', '\'', '"']) {
             return None;
@@ -2526,6 +2528,16 @@ fn collect_bins(active: &[String], scope: &Rc<Scope>) -> HashMap<String, Vec<Bin
 /// and the `noisy` flag -- the pieces ngspice's inpcom.c resistor transform
 /// consumes. `noisy`/`noise` is consumed (not re-emitted); everything else is
 /// ignored (ngspice's transform handles only these).
+/// Takes a leading `r=<value>` (or `R = <value>`) off a resistor's assignments,
+/// returning the value and the assignments after it.
+fn r_assignment(assigns: &str) -> Option<(String, &str)> {
+    let a = assigns.trim_start();
+    let v = a.strip_prefix(['r', 'R'])?.trim_start().strip_prefix('=')?.trim_start();
+    let first = split_ws_keep_exprs(v).into_iter().next()?;
+    let after = v.strip_prefix(first.as_str())?;
+    Some((first, after))
+}
+
 fn split_resistor_params(assigns: &str) -> (String, String, bool) {
     let (mut tc1, mut tc2, mut m, mut noisy) = (None, None, None, false);
     for tok in assigns.split_whitespace() {
@@ -4183,6 +4195,19 @@ mod tests {
         // a plain (numeric) resistor is NOT transformed
         let out2 = SubcktExpander::new(&[ll("* t"), ll(".subckt s a b"), ll("r1 a b 1k"), ll(".ends"), ll("xr1 n 0 s")]).expand();
         assert!(out2.cards.iter().any(|c| c.to_lowercase().starts_with("r.xr1.r1 ")), "plain R changed: {:?}", out2.cards);
+
+        // `R = {eq}` is behavioral too, with the same name; `rsh=` is not a value.
+        let out3 = SubcktExpander::new(&[
+            ll("* t"),
+            ll(".subckt th n1 n2"),
+            ll("rtherm n1 n2 R = {4.7k*exp(v(n1))} m=2"),
+            ll(".ends"),
+            ll("xth1 a 0 th"),
+        ])
+        .expand();
+        let card = out3.cards.iter().find(|c| c.to_lowercase().starts_with("b.xth1.brtherm "));
+        assert!(card.is_some_and(|c| c.contains("m=2")), "R= form: {:?}", out3.cards);
+        assert!(r_assignment("rsh=5 r=1").is_none());
     }
 
     /// Single `|`/`&` are logical or/and in SPICE behavioral expressions.
