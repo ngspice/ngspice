@@ -118,9 +118,10 @@ static struct plotab plotabs[NUMPLOTTYPES] = {
      * apart. It must stay BELOW { "noise", "noise" }: the noise analysis names a
      * plot "Noise SPECTral Density Curves ...", which is a noise plot and has to
      * keep matching `noise` first. */
-    { "spect", "spect", FALSE, FALSE },
-    { "sp", "s.p.", FALSE, FALSE },
+    { "spec", "spec", FALSE, FALSE },
+    { "sp", "s_par", FALSE, FALSE },
     { "sp", "sp", FALSE, FALSE },
+    { "fft", "fft", FALSE, FALSE },
     { "harm", "harm", FALSE, FALSE },
     /* Enhancement-368: QPSS is "Frequency Domain Periodic Steady State Analysis"
      * and PSS is "Time Domain Periodic ..." -- both contain "periodic", so QPSS

@@ -83,7 +83,7 @@ echo
 
 set color0=white
 set color1=black
-plot mag(sp6.bufout) mag(sp2.bufout) mag(sp4.bufout) xlimit 0 2G ylimit 1e-7 1 ylog
+plot mag(fft6.bufout) mag(fft2.bufout) mag(fft4.bufout) xlimit 0 2G ylimit 1e-7 1 ylog
 .endc
 
 

@@ -192,7 +192,7 @@ com_spec(wordlist *wl)
     if (!ngood)
         goto done;
 
-    plot_cur = plot_alloc("spectrum");
+    plot_cur = plot_alloc("spec");
     plot_cur->pl_next = plot_list;
     plot_list = plot_cur;
     plot_cur->pl_title = copy((plot_cur->pl_next)->pl_title);
