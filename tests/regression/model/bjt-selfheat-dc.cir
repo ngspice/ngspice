@@ -1,0 +1,127 @@
+* BJT self-heating, dc: power balance and isothermal equivalence
+* q1 NPN, internal thermal network (rth0 || cth0)
+* q2 PNP with substrate, internal thermal network
+* q3 NPN with quasi-saturation (rco, vo, gamma)
+* q4 NPN m=2 with twice the base current of q1: same dT as q1
+* q5 NPN, external thermal resistor only (rth0 very large)
+* Checks: dT = rth * P (P from the terminal currents), and an isothermal
+* device at temperature + dT carries the same currents.
+* Printed with 5 digits: dT and collector currents (compared with .out).
+
+.options noacct reltol=1e-9 vntol=1e-12 abstol=1e-16
+
+.model qn npn is=1e-15 bf=100 br=2 vaf=50 var=20 ikf=50m ikr=5m ise=1e-14 ne=1.6
++ isc=1e-14 nc=1.8 rb=100 rbm=10 irb=1m rc=5 re=1 xtb=1.5 xti=3 eg=1.11
++ trb1=2e-3 trc1=3e-3 tre1=1e-3 tnf1=1e-4 tvaf1=1e-3 tikf1=-2e-3 iss=1e-17
++ rth0=200 cth0=1u
+.model qni npn is=1e-15 bf=100 br=2 vaf=50 var=20 ikf=50m ikr=5m ise=1e-14 ne=1.6
++ isc=1e-14 nc=1.8 rb=100 rbm=10 irb=1m rc=5 re=1 xtb=1.5 xti=3 eg=1.11
++ trb1=2e-3 trc1=3e-3 tre1=1e-3 tnf1=1e-4 tvaf1=1e-3 tikf1=-2e-3 iss=1e-17
+.model qx npn is=1e-15 bf=100 br=2 vaf=50 var=20 ikf=50m ikr=5m ise=1e-14 ne=1.6
++ isc=1e-14 nc=1.8 rb=100 rbm=10 irb=1m rc=5 re=1 xtb=1.5 xti=3 eg=1.11
++ trb1=2e-3 trc1=3e-3 tre1=1e-3 tnf1=1e-4 tvaf1=1e-3 tikf1=-2e-3 iss=1e-17
++ rth0=1e9
+.model qp pnp is=1e-15 bf=50 vaf=30 ikf=20m rb=20 rc=2 re=0.5 subs=-1 iss=1e-16
++ xtb=1.7 rth0=150
+.model qpi pnp is=1e-15 bf=50 vaf=30 ikf=20m rb=20 rc=2 re=0.5 subs=-1 iss=1e-16
++ xtb=1.7
+.model qq npn is=1e-15 bf=100 rb=20 rc=1 re=0.5 rco=50 vo=2 gamma=1e-10 qco=1e-12
++ quasimod=1 vg=1.2 cn=2.4 d=0.87 rth0=300
+.model qqi npn is=1e-15 bf=100 rb=20 rc=1 re=0.5 rco=50 vo=2 gamma=1e-10 qco=1e-12
++ quasimod=1 vg=1.2 cn=2.4 d=0.87
+
+* self-heating devices
+vc1 c1 0 10
+ib1 0 b1 100u
+q1 c1 b1 0 0 t1 qn thermal
+vc2 c2 0 -8
+ib2 b2 0 200u
+q2 c2 b2 0 c2 t2 qp thermal
+vc3 c3 0 3
+ib3 0 b3 300u
+q3 c3 b3 0 0 t3 qq thermal
+vc4 c4 0 10
+ib4 0 b4 200u
+q4 c4 b4 0 0 t4 qn thermal m=2
+vc5 c5 0 10
+ib5 0 b5 100u
+q5 c5 b5 0 0 t5 qx thermal
+rth5 t5 0 200
+
+* isothermal copies, dtemp set by alter
+vc1i c1i 0 10
+ib1i 0 b1i 100u
+q1i c1i b1i 0 0 qni
+vc2i c2i 0 -8
+ib2i b2i 0 200u
+q2i c2i b2i 0 c2i qpi
+vc3i c3i 0 3
+ib3i 0 b3i 300u
+q3i c3i b3i 0 0 qqi
+
+.control
+op
+set numdgt=5
+print v(t1) v(t2) v(t3) v(t4) v(t5)
+print i(vc1) i(vc2) i(vc3) i(vc4) i(vc5)
+set numdgt=12
+let p1 = -i(vc1)*v(c1) + 100u*v(b1)
+let p2 = -i(vc2)*v(c2) - 200u*v(b2)
+let p3 = -i(vc3)*v(c3) + 300u*v(b3)
+let p5 = -i(vc5)*v(c5) + 100u*v(b5)
+let e1 = abs(v(t1) - 200*p1)/v(t1)
+let e2 = abs(v(t2) - 150*p2)/v(t2)
+let e3 = abs(v(t3) - 300*p3)/v(t3)
+let e5 = abs(v(t5) - 200*p5)/v(t5)
+let e4 = abs(v(t4) - v(t1))/v(t1)
+let e4i = abs(i(vc4) - 2*i(vc1))/abs(i(vc1))
+let e15 = abs(v(t5) - v(t1))/v(t1)
+let emax = vecmax(e1)
+if e2 > emax
+  let emax = e2
+end
+if e3 > emax
+  let emax = e3
+end
+if e5 > emax
+  let emax = e5
+end
+if e4 > emax
+  let emax = e4
+end
+if e4i > emax
+  let emax = e4i
+end
+if e15 > emax
+  let emax = e15
+end
+if v(t1) < 10
+  echo "ERROR: dT of q1 too small, self-heating not active"
+  quit 1
+end
+if emax > 1e-5
+  echo "ERROR: power balance / m scaling, max rel. error $&emax"
+  quit 1
+end
+alter q1i dtemp = $&v(t1)
+alter q2i dtemp = $&v(t2)
+alter q3i dtemp = $&v(t3)
+op
+let f1 = abs(i(vc1i) - i(vc1))/abs(i(vc1))
+let f2 = abs(i(vc2i) - i(vc2))/abs(i(vc2))
+let f3 = abs(i(vc3i) - i(vc3))/abs(i(vc3))
+let fmax = vecmax(f1)
+if f2 > fmax
+  let fmax = f2
+end
+if f3 > fmax
+  let fmax = f3
+end
+if fmax > 1e-5
+  echo "ERROR: isothermal equivalence, max rel. error $&fmax"
+  quit 1
+end
+echo "INFO: success"
+quit 0
+.endc
+.end

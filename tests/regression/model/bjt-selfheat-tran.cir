@@ -1,0 +1,92 @@
+* BJT self-heating, transient: thermal step response
+* Base current step 10u -> 100u at 100 us, thermal time constant
+* rth0*cth0 = 200 us. Checks:
+* - dT at the end (14 time constants) equals the dc value at 100u
+* - after one time constant dT has reached 0.5 ... 0.632 of the step
+*   (electrothermal feedback slows the response)
+* - m=2 with twice the base current: same dT, twice the current
+* - a transient with uic starts from dT = 0 and ends at the same dT
+* Printed with 4 digits: dT before the step and at the end, collector
+* currents at the end (compared with .out).
+
+.options noacct reltol=1e-6
+
+.model qn npn is=1e-15 bf=100 vaf=50 ikf=50m rb=100 rc=5 re=1 cje=1p
++ cjc=0.5p tf=0.1n xtb=1.5 rth0=200 cth0=1u
+
+vcc vc 0 10
+ib 0 b pulse(10u 100u 100u 1n 1n 4m 8m)
+q1 vc b 0 0 t1 qn thermal
+vcc2 vc2 0 10
+ib2 0 b2 pulse(20u 200u 100u 1n 1n 4m 8m)
+q2 vc2 b2 0 0 t2 qn thermal m=2
+
+.control
+set numdgt=12
+* dc reference with the final base current
+alter ib dc=100u
+op
+set dt_dc = $&v(t1)
+alter ib dc=10u
+op
+set dt_0dc = $&v(t1)
+tran 1u 2.9m
+linearize v(t1) v(t2) i(vcc) i(vcc2)
+* uniform grid, 1 us per point
+let dt0 = v(t1)[99]
+let dttau = v(t1)[300]
+let dtend = v(t1)[2900]
+let dt2end = v(t2)[2900]
+let ic1 = i(vcc)[2900]
+let ic2 = i(vcc2)[2900]
+set numdgt=4
+print dt0 dtend dt2end ic1 ic2
+set numdgt=12
+let frac = (dttau - dt0)/(dtend - dt0)
+let e_dc = abs(dtend - $dt_dc)/$dt_dc
+let e_0 = abs(dt0 - $dt_0dc)/$dt_0dc
+let e_m = abs(dt2end - dtend)/dtend
+let e_i = abs(ic2/ic1 - 2)/2
+if e_dc > 1e-3
+  echo "ERROR: final dT differs from dc, rel. error $&e_dc"
+  quit 1
+end
+if e_0 > 1e-3
+  echo "ERROR: initial dT differs from dc, rel. error $&e_0"
+  quit 1
+end
+if frac < 0.5
+  echo "ERROR: thermal step too slow, $&frac after one time constant"
+  quit 1
+end
+if frac > 0.6321
+  echo "ERROR: thermal step too fast, $&frac after one time constant"
+  quit 1
+end
+if e_m > 1e-4
+  echo "ERROR: m=2 dT differs, rel. error $&e_m"
+  quit 1
+end
+if e_i > 1e-4
+  echo "ERROR: m=2 current ratio, rel. error $&e_i"
+  quit 1
+end
+* start from dT = 0
+set dt_end = $&dtend
+tran 1u 2.9m uic
+linearize v(t1)
+let dtu0 = v(t1)[0]
+let dtuend = v(t1)[2900]
+let e_u = abs(dtuend - $dt_end)/$dt_end
+if abs(dtu0) > 1e-3
+  echo "ERROR: uic does not start with dT = 0"
+  quit 1
+end
+if e_u > 1e-3
+  echo "ERROR: uic final dT differs, rel. error $&e_u"
+  quit 1
+end
+echo "INFO: success"
+quit 0
+.endc
+.end

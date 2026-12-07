@@ -1,0 +1,130 @@
+* BJT self-heating, ac: thermal network in the small signal analysis
+* 1. at 1 mHz the ac result equals the derivative of the dc solution
+*    (central difference), including the thermal node voltage
+* 2. at 100 MHz the thermal node is decoupled: the result equals that of
+*    an isothermal device at temperature + dT
+* NPN with m=2 and RB, RC, RE; PNP with substrate; NPN with
+* quasi-saturation. Base nodes are not compared: the small signal model
+* neglects the bias dependence of the base resistance (rbm), also
+* without self-heating.
+* Printed with 5 digits: results at 1 mHz and magnitudes at 100 MHz
+* (compared with .out).
+
+.options noacct reltol=1e-10 vntol=1e-14 abstol=1e-20
+
+.model qn npn is=1e-15 bf=100 br=2 vaf=50 var=20 ikf=50m ise=1e-14 ne=1.6
++ isc=1e-14 nc=1.8 rb=100 rbm=10 irb=1m rc=5 re=1 cje=1p cjc=0.5p tf=0.1n
++ xtb=1.5 xti=3 eg=1.11 trb1=2e-3 trc1=3e-3 tre1=1e-3 tnf1=1e-4 tvaf1=1e-3
++ iss=1e-17 rth0=200 cth0=1u
+.model qni npn is=1e-15 bf=100 br=2 vaf=50 var=20 ikf=50m ise=1e-14 ne=1.6
++ isc=1e-14 nc=1.8 rb=100 rbm=10 irb=1m rc=5 re=1 cje=1p cjc=0.5p tf=0.1n
++ xtb=1.5 xti=3 eg=1.11 trb1=2e-3 trc1=3e-3 tre1=1e-3 tnf1=1e-4 tvaf1=1e-3
++ iss=1e-17
+.model qq npn is=1e-15 bf=100 rb=20 rc=1 re=0.5 rco=50 vo=2 gamma=1e-10
++ qco=1e-12 quasimod=1 vg=1.2 cn=2.4 d=0.87 rth0=300 cth0=2u
+.model qp pnp is=1e-15 bf=50 vaf=30 ikf=20m rb=20 rc=2 re=0.5 subs=-1
++ iss=1e-16 cjc=1p cjs=0.5p xtb=1.7 rth0=150 cth0=1u
+.model qpi pnp is=1e-15 bf=50 vaf=30 ikf=20m rb=20 rc=2 re=0.5 subs=-1
++ iss=1e-16 cjc=1p cjs=0.5p xtb=1.7
+
+vcc vc 0 10
+ib 0 b dc 100u ac 1
+rl vc c 200
+q1 c b 0 0 t1 qn thermal m=2
+vcq vcq 0 3
+ibq 0 bq dc 300u ac 1
+q3 vcq bq 0 0 t3 qq thermal
+vcp vcp 0 -8
+ibp bp 0 dc 200u ac 1
+rlp vcp cp 100
+q2 cp bp 0 vcp t2 qp thermal
+* isothermal copies for the high frequency check
+vcci vci 0 10
+ibi 0 bi dc 100u ac 1
+rli vci ci 200
+q1i ci bi 0 0 qni m=2
+vcpi vcpi 0 -8
+ibpi bpi 0 dc 200u ac 1
+rlpi vcpi cpi 100
+q2i cpi bpi 0 vcpi qpi
+
+.control
+set numdgt=12
+* small signal at 1 mHz
+ac lin 1 1m 1m
+set acpl = $curplot
+set numdgt=5
+print real(v(c)) real(v(t1)) real(v(t3)) real(v(cp)) real(v(t2))
+set numdgt=12
+* dc derivative by central difference
+alter ib dc=100.01u
+alter ibq dc=300.01u
+alter ibp dc=200.01u
+op
+let c_p = v(c)
+let t1_p = v(t1)
+let t3_p = v(t3)
+let cp_p = v(cp)
+let t2_p = v(t2)
+set oppl = $curplot
+alter ib dc=99.99u
+alter ibq dc=299.99u
+alter ibp dc=199.99u
+op
+let h = 0.02u
+let d_c  = ({$oppl}.c_p - v(c))/h
+let d_t1 = ({$oppl}.t1_p - v(t1))/h
+let d_t3 = ({$oppl}.t3_p - v(t3))/h
+let d_cp = ({$oppl}.cp_p - v(cp))/h
+let d_t2 = ({$oppl}.t2_p - v(t2))/h
+let e = abs(d_c - real({$acpl}.v(c)))/abs(d_c)
+let emax = vecmax(e)
+let e = abs(d_t1 - real({$acpl}.v(t1)))/abs(d_t1)
+if e > emax
+  let emax = e
+end
+let e = abs(d_t3 - real({$acpl}.v(t3)))/abs(d_t3)
+if e > emax
+  let emax = e
+end
+let e = abs(d_cp - real({$acpl}.v(cp)))/abs(d_cp)
+if e > emax
+  let emax = e
+end
+let e = abs(d_t2 - real({$acpl}.v(t2)))/abs(d_t2)
+if e > emax
+  let emax = e
+end
+let t1ac = abs(real({$acpl}.v(t1)))
+if t1ac < 1e3
+  echo "ERROR: no thermal response in ac"
+  quit 1
+end
+if emax > 1e-5
+  echo "ERROR: ac at 1 mHz differs from dc derivative, max rel. error $&emax"
+  quit 1
+end
+* high frequency against isothermal devices
+alter ib dc=100u
+alter ibp dc=200u
+op
+alter q1i dtemp = $&v(t1)
+alter q2i dtemp = $&v(t2)
+ac lin 1 100meg 100meg
+set numdgt=5
+print vm(c) vm(cp)
+set numdgt=12
+let e = abs(v(c) - v(ci))/abs(v(ci))
+let emax = vecmax(e)
+let e = abs(v(cp) - v(cpi))/abs(v(cpi))
+if e > emax
+  let emax = e
+end
+if emax > 1e-3
+  echo "ERROR: ac at 100 MHz differs from isothermal, max rel. error $&emax"
+  quit 1
+end
+echo "INFO: success"
+quit 0
+.endc
+.end

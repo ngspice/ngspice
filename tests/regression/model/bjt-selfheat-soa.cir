@@ -1,0 +1,28 @@
+* BJT SOA check with self-heating
+* qa: self-heating, junction temperature checked against tj_max,
+*     pd from the thermal network (includes RB, RC, RE)
+* qb: classic, pd_max derating with rth0 and the ambient temperature
+* qc: self-heating, limit given with the alias te_max
+* The output is compared with the reference (messages with 4 digits).
+
+.options noacct warn=1 maxwarns=2
+
+.model qa npn is=1e-15 bf=100 vaf=50 ikf=50m rb=100 rc=5 re=1
++ pd_max=0.15 tj_max=60 rth0=200 cth0=1u tnom=27
+.model qb npn is=1e-15 bf=100 vaf=50 ikf=50m rb=100 rc=5 re=1
++ pd_max=0.15 tj_max=60 rth0=200 tnom=27
+.model qc npn is=1e-15 bf=100 vaf=50 ikf=50m rb=100 rc=5 re=1
++ te_max=55 rth0=200 cth0=1u
+
+vcc vc 0 10
+ib1 0 b1 200u
+q1 vc b1 0 0 t1 qa thermal
+ib2 0 b2 200u
+q2 vc b2 0 qb
+ib3 0 b3 200u
+q3 vc b3 0 0 t3 qc thermal
+
+.control
+op
+.endc
+.end

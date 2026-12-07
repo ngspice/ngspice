@@ -1,0 +1,28 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * bjt self-heating, dc: power balance and isothermal equivalence
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+v(t1) = 2.09584e+01
+v(t2) = 1.14809e+01
+v(t3) = 1.90960e+01
+v(t4) = 2.09584e+01
+v(t5) = 2.09584e+01
+i(vc1) = -1.0472e-02
+i(vc2) = 9.54819e-03
+i(vc3) = -2.1139e-02
+i(vc4) = -2.0943e-02
+i(vc5) = -1.0472e-02
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+INFO: success
+ngspice-47+.0 done
