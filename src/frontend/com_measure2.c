@@ -280,7 +280,7 @@ measure_function_type(char *operation)
 static char *
 strip_ac_vec(const char *var, const char *analysis)
 {
-    if (cieq((char *) analysis, "ac") || cieq((char *) analysis, "sp")) {
+    if (cieq((char *) analysis, "ac") || cieq((char *) analysis, "sp") || cieq((char *) analysis, "fft")) {
         char c0 = var[0];
         const char *paren = strchr(var, '(');
         if ((c0 == 'v' || c0 == 'V' || c0 == 'i' || c0 == 'I') && paren && paren > var + 1)
@@ -476,7 +476,7 @@ com_measure_when(
      * ----------------------------------------------------------------- */
     if (cieq (meas->m_analysis, "ac"))
         ac_check = TRUE;
-    else if (cieq (meas->m_analysis, "sp"))
+    else if (cieq (meas->m_analysis, "sp") || cieq(meas->m_analysis, "fft"))
         sp_check = TRUE;
     else if (cieq (meas->m_analysis, "dc"))
         dc_check = TRUE;
@@ -739,7 +739,7 @@ measure_at(
      * ----------------------------------------------------------------- */
     if (cieq (meas->m_analysis, "ac"))
         ac_check = TRUE;
-    else if (cieq (meas->m_analysis, "sp"))
+    else if (cieq (meas->m_analysis, "sp") || cieq(meas->m_analysis, "fft"))
         sp_check = TRUE;
     else if (cieq (meas->m_analysis, "dc"))
         dc_check = TRUE;
@@ -831,7 +831,7 @@ measure_deriv_at(
 
     if (cieq(meas->m_analysis, "ac"))
         ac_check = TRUE;
-    else if (cieq(meas->m_analysis, "sp"))
+    else if (cieq(meas->m_analysis, "sp") || cieq(meas->m_analysis, "fft"))
         sp_check = TRUE;
     else if (!cieq(meas->m_analysis, "dc") && !d->v_realdata) {
         fprintf(stderr, "Error: no real data available for measurement (no tran simulation?)\n");
@@ -941,7 +941,7 @@ measure_minMaxAvg(
      * ----------------------------------------------------------------- */
     if (cieq (meas->m_analysis, "ac"))
         ac_check = TRUE;
-    else if (cieq (meas->m_analysis, "sp"))
+    else if (cieq (meas->m_analysis, "sp") || cieq(meas->m_analysis, "fft"))
         sp_check = TRUE;
     else if (cieq (meas->m_analysis, "dc"))
         dc_check = TRUE;
@@ -1228,7 +1228,7 @@ measure_margin(
         fprintf(cp_err, "Syntax error in meas line\n");
         return MEASUREMENT_FAILURE;
     }
-    if (!cieq(meas->m_analysis, "ac") && !cieq(meas->m_analysis, "sp")) {
+    if (!cieq(meas->m_analysis, "ac") && !cieq(meas->m_analysis, "sp") && !cieq(meas->m_analysis, "fft")) {
         fprintf(cp_err, "Error: gain_margin/phase_margin require an 'ac' measurement.\n");
         return MEASUREMENT_FAILURE;
     }
@@ -1345,7 +1345,7 @@ measure_rms_integral(
 
     if (cieq (meas->m_analysis, "ac"))
         ac_check = TRUE;
-    else if (cieq (meas->m_analysis, "sp"))
+    else if (cieq (meas->m_analysis, "sp") || cieq(meas->m_analysis, "fft"))
         sp_check = TRUE;
     else if (cieq (meas->m_analysis, "dc"))
         dc_check = TRUE;
@@ -1803,7 +1803,7 @@ measure_parse_find(
         if (pCnt == 0) {
             meas->m_vec = cp_unquote(wl->wl_word);
             /* correct for vectors like vm, vp etc. */
-            if (cieq("ac", meas->m_analysis) || cieq("sp", meas->m_analysis))
+            if (cieq("ac", meas->m_analysis) || cieq("sp", meas->m_analysis) || cieq(meas->m_analysis, "fft"))
                 correct_vec(meas);
         } else if (pCnt == 1) {
             char * const pName = strtok(p, "=");
@@ -1891,7 +1891,7 @@ measure_parse_when(
             if (measure_valid_vector(pVar2) == 1) {
                 meas->m_vec2 = copy(pVar2);
                 /* correct for vectors like vm, vp etc. */
-                if (cieq("ac", meas->m_analysis) || cieq("sp", meas->m_analysis))
+                if (cieq("ac", meas->m_analysis) || cieq("sp", meas->m_analysis) || cieq(meas->m_analysis, "fft"))
                     correct_vec(meas);
             } else {
                 if (str_has_arith_char2(pVar2)) {
@@ -1959,7 +1959,7 @@ measure_parse_trigtarg(
         if ((pcnt == 0) && !ciprefix("at", p)) {
             meas->m_vec = cp_unquote(words->wl_word);
             /* correct for vectors like vm, vp etc. */
-            if (cieq("ac", meas->m_analysis) || cieq("sp", meas->m_analysis))
+            if (cieq("ac", meas->m_analysis) || cieq("sp", meas->m_analysis) || cieq(meas->m_analysis, "fft"))
                 correct_vec(meas);
         } else if (ciprefix("at", p)) {
             if (measure_parse_stdParams(meas, words, wlTarg, errbuf) ==
@@ -2035,9 +2035,10 @@ get_measure2(
     if (!ciprefix("tran", plot_cur->pl_typename) &&
         !ciprefix("ac", plot_cur->pl_typename) &&
         !ciprefix("dc", plot_cur->pl_typename) &&
+        !ciprefix("fft", plot_cur->pl_typename) &&
         !ciprefix("sp", plot_cur->pl_typename))
     {
-        fprintf(cp_err, "Error: measure limited to tran, dc, sp, or ac analysis\n");
+        fprintf(cp_err, "Error: measure limited to tran, dc, fft, sp, or ac analysis\n");
         return MEASUREMENT_FAILURE;
     }
 

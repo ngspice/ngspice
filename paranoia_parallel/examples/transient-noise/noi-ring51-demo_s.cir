@@ -52,7 +52,7 @@ rusage
 plot bufout ; xlimit 90n 95n
 linearize
 fft bufout
-plot mag(bufout) mag(sp2.bufout) xlimit 0 2G ylimit 1e-11 0.1 ylog
+plot mag(bufout) mag(fft2.bufout) xlimit 0 2G ylimit 1e-11 0.1 ylog
 .endc
 
 

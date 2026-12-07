@@ -137,11 +137,11 @@ com_fft(wordlist *wl)
     if (!ngood)
         goto done;
 
-    plot_cur = plot_alloc("spectrum");
+    plot_cur = plot_alloc("fft");
     plot_cur->pl_next = plot_list;
     plot_list = plot_cur;
     plot_cur->pl_title = copy((plot_cur->pl_next)->pl_title);
-    plot_cur->pl_name = copy("Spectrum");
+    plot_cur->pl_name = copy("Fft Spectrum");
     plot_cur->pl_date = copy(datestring());
 
     f = dvec_alloc(copy("frequency"),
@@ -370,7 +370,7 @@ com_psd(wordlist *wl)
     if (!ngood)
         goto done;
 
-    plot_cur = plot_alloc("spectrum");
+    plot_cur = plot_alloc("fft");
     plot_cur->pl_next = plot_list;
     plot_list = plot_cur;
     plot_cur->pl_title = copy((plot_cur->pl_next)->pl_title);
