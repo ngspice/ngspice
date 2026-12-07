@@ -635,7 +635,7 @@ typedef struct sBJTmodel {          /* model structure for a bjt */
     double BJTicMax;  /* maximum collector current */
     double BJTibMax;  /* maximum base current */
     double BJTpdMax; /* maximum device power dissipation */
-    double BJTteMax;  /* maximum device temperature */
+    double BJTtjMax;  /* maximum junction temperature (C), tj_max, alias te_max */
     double BJTrth0;   /* thermal resistance junction to ambient */
     double BJTcth0;   /* thermal capacitance junction to ambient */
 
@@ -760,7 +760,7 @@ typedef struct sBJTmodel {          /* model structure for a bjt */
     unsigned BJTpdMaxGiven : 1;
     unsigned BJTicMaxGiven : 1;
     unsigned BJTibMaxGiven : 1;
-    unsigned BJTteMaxGiven : 1;
+    unsigned BJTtjMaxGiven : 1;
     unsigned BJTrth0Given : 1;
     unsigned BJTcth0Given : 1;
 } BJTmodel;
@@ -920,7 +920,7 @@ enum {
     BJT_MOD_PD_MAX,
     BJT_MOD_IC_MAX,
     BJT_MOD_IB_MAX,
-    BJT_MOD_TE_MAX,
+    BJT_MOD_TJ_MAX,
     BJT_MOD_RTH0,
     BJT_MOD_CTH0,
 };

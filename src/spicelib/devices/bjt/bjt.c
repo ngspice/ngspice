@@ -231,7 +231,8 @@ IFparm BJTmPTable[] = { /* model parameters */
  IOP("pd_max", BJT_MOD_PD_MAX, IF_REAL, "maximum device power dissipation"),
  IOP("ic_max", BJT_MOD_IC_MAX, IF_REAL, "maximum collector current"),
  IOP("ib_max", BJT_MOD_IB_MAX, IF_REAL, "maximum base current"),
- IOP("te_max", BJT_MOD_TE_MAX, IF_REAL, "maximum temperature"),
+ IOP("tj_max", BJT_MOD_TJ_MAX, IF_REAL, "maximum junction temperature"),
+ IOPR("te_max", BJT_MOD_TJ_MAX, IF_REAL, "maximum junction temperature"),
  IOP("rth0", BJT_MOD_RTH0, IF_REAL, "thermal resistance junction to ambient"),
  IOP("cth0", BJT_MOD_CTH0, IF_REAL, "thermal capacitance junction to ambient"),
 };

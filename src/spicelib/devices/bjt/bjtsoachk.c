@@ -23,6 +23,7 @@ BJTsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
     int maxwarns;
     static int warns_vbe = 0, warns_vbc = 0, warns_vce = 0;
     static int warns_pd = 0, warns_ic = 0, warns_ib = 0;
+    static int warns_te = 0;
 
 
     if (!ckt) {
@@ -32,6 +33,7 @@ BJTsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
         warns_pd = 0;
         warns_ic = 0;
         warns_ib = 0;
+        warns_te = 0;
         return OK;
     }
 
@@ -90,7 +92,25 @@ BJTsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
                     warns_ib++;
                 }
 
+            /* self-heating: junction temperature from the thermal node */
+            if (BJTselfheat(here)) {
+                double tj = here->BJTtemp + ckt->CKTrhsOld[here->BJTtempNode]
+                            - CONSTCtoK;
+                if (tj > model->BJTtjMax)
+                    if (warns_te < maxwarns) {
+                        soa_printf(ckt, (GENinstance*)here,
+                            "Tj=%.4g C at Vce=%.4g V and Ic=%.4g A has exceeded tj_max=%.4g C\n",
+                            tj, vce, ic, model->BJTtjMax);
+                        warns_te++;
+                    }
+            }
+
             if (warns_pd < maxwarns) {
+              if (BJTselfheat(here)) {
+                /* the power that heats the thermal node (all resistive
+                   branches, stored by BJTload) */
+                pd = here->BJTpdiss;
+              } else {
                 pd = fabs(*(ckt->CKTstate0 + here->BJTcc) *
                     (*(ckt->CKTrhsOld + here->BJTcolNode) -
                         *(ckt->CKTrhsOld + here->BJTemitNode))
@@ -109,8 +129,11 @@ BJTsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
                         fabs(*(ckt->CKTrhsOld + here->BJTsubstConNode) -
                             *(ckt->CKTrhsOld + here->BJTsubstNode));
                 }
+              }
                 pd *= here->BJTm;
-                /* derating without self-heating, external temp and model tnom given */
+                /* derating with the ambient (device) temperature, rth0 junction
+                   to ambient; with self-heating the junction temperature is
+                   checked above against tj_max */
                 if (model->BJTrth0Given && model->BJTpdMaxGiven && model->BJTtnomGiven) {
                     double pd_max;
                     if (here->BJTtemp < model->BJTtnom)
@@ -121,7 +144,7 @@ BJTsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
                     }
                     if (pd > pd_max) {
                         soa_printf(ckt, (GENinstance*)here,
-                            "Pd=%.4g W has exceeded Pd_max=%.4g W\n        at Vce=%.4g V, Ib=%.4g A, Ic=%.4g A, and Te=%.4g C\n",
+                            "Pd=%.4g W has exceeded Pd_max=%.4g W\n        at Vce=%.4g V, Ib=%.4g A, Ic=%.4g A, and Tamb=%.4g C\n",
                             pd, pd_max, vce, ib, ic, here->BJTtemp - CONSTCtoK);
                         warns_pd++;
                     }

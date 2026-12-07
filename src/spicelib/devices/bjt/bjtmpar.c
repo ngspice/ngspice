@@ -518,9 +518,9 @@ BJTmParam(int param, IFvalue *value, GENmodel *inModel)
             mods->BJTpdMax = value->rValue;
             mods->BJTpdMaxGiven = TRUE;
             break;
-        case BJT_MOD_TE_MAX:
-            mods->BJTteMax = value->rValue;
-            mods->BJTteMaxGiven = TRUE;
+        case BJT_MOD_TJ_MAX:
+            mods->BJTtjMax = value->rValue;
+            mods->BJTtjMaxGiven = TRUE;
             break;
         case BJT_MOD_RTH0:
             mods->BJTrth0 = value->rValue;

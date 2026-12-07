@@ -417,8 +417,8 @@ BJTsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
         if(!model->BJTpdMaxGiven) {
             model->BJTpdMax = 1e99;
         }
-        if(!model->BJTteMaxGiven) {
-            model->BJTteMax = 1e99;
+        if(!model->BJTtjMaxGiven) {
+            model->BJTtjMax = 1e99;
         }
         /* self-heating: RTH0 also serves the SOA check (derating);
            RTH0 = 0 means no thermal resistance (no self-heating) */
