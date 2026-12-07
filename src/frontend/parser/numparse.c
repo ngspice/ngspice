@@ -162,8 +162,9 @@ int ft_numparse(char **p_str, bool whole, double *p_val)
                     val, p_cur);
         }
 
-        /* Test if the number can be represented as an intger */
-        return (double) (int) val == val;
+        /* Test if the number can be represented as an integer */
+        return val >= (double)INT_MIN && val < -(double)INT_MIN &&
+            (double)(int)val == val;
     }
 } /* end of function ft_numparse */
 
