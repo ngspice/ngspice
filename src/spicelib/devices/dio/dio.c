@@ -139,7 +139,8 @@ IFparm DIOmPTable[] = { /* model parameters */
  IOPX( "fv_max",   DIO_MOD_FV_MAX,  IF_REAL, "maximum voltage in forward direction"),
  IOPX( "bv_max",   DIO_MOD_BV_MAX,  IF_REAL, "maximum voltage in reverse direction"),
  IOPX( "id_max",   DIO_MOD_ID_MAX,  IF_REAL, "maximum current"),
- IOPX( "te_max",   DIO_MOD_TE_MAX,  IF_REAL, "temperature"),
+ IOPX( "tj_max",   DIO_MOD_TJ_MAX,  IF_REAL, "maximum junction temperature"),
+ IOPXR("te_max",   DIO_MOD_TJ_MAX,  IF_REAL, "maximum junction temperature"),
  IOPX( "pd_max",   DIO_MOD_PD_MAX,  IF_REAL, "maximum power dissipation"),
 
 /* scaled parasitic capacitances level 3 model */

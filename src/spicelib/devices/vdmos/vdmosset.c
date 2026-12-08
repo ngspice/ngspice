@@ -215,8 +215,8 @@ VDMOSsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt,
         if (!model->VDMOSidr_maxGiven)
             model->VDMOSidr_max = 1e99;
 
-        if (!model->VDMOSte_maxGiven)
-            model->VDMOSte_max = 1e99;
+        if (!model->VDMOStj_maxGiven)
+            model->VDMOStj_max = 1e99;
 
         if (!model->VDMOSderatingGiven)
             model->VDMOSderating = 0;

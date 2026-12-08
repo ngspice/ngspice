@@ -233,9 +233,9 @@ DIOmParam(int param, IFvalue *value, GENmodel *inModel)
             model->DIOpd_max = value->rValue;
             model->DIOpd_maxGiven = TRUE;
             break;
-        case DIO_MOD_TE_MAX:
-            model->DIOte_max = value->rValue;
-            model->DIOte_maxGiven = TRUE;
+        case DIO_MOD_TJ_MAX:
+            model->DIOtj_max = value->rValue;
+            model->DIOtj_maxGiven = TRUE;
             break;
         case DIO_MOD_ISR:
             model->DIOrecSatCur = value->rValue;

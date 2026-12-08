@@ -476,7 +476,7 @@ typedef struct sVDMOSmodel {       /* model structure for a resistor */
     double VDMOSidr_max;
     double VDMOSpd_max;
     double VDMOSrth_ext;
-    double VDMOSte_max;
+    double VDMOStj_max;
     double VDMOSderating;
 
     unsigned VDMOStypeGiven  :1;
@@ -547,7 +547,7 @@ typedef struct sVDMOSmodel {       /* model structure for a resistor */
     unsigned VDMOSvgdrMaxGiven  :1;
     unsigned VDMOSrth_extGiven  :1;
     unsigned VDMOSpd_maxGiven  :1;
-    unsigned VDMOSte_maxGiven  :1;
+    unsigned VDMOStj_maxGiven  :1;
     unsigned VDMOSid_maxGiven  :1;
     unsigned VDMOSidr_maxGiven  :1;
     unsigned VDMOSderatingGiven  :1;
@@ -646,7 +646,7 @@ enum {
     VDMOS_MOD_PD_MAX,
     VDMOS_MOD_ID_MAX,
     VDMOS_MOD_IDR_MAX,
-    VDMOS_MOD_TE_MAX,
+    VDMOS_MOD_TJ_MAX,
     VDMOS_MOD_RTH_EXT,
     VDMOS_MOD_DERATING,
 };

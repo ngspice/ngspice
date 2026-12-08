@@ -401,7 +401,7 @@ typedef struct sDIOmodel {       /* model structure for a diode */
     unsigned DIObv_maxGiven : 1;
     unsigned DIOid_maxGiven : 1;
     unsigned DIOpd_maxGiven : 1;
-    unsigned DIOte_maxGiven : 1;
+    unsigned DIOtj_maxGiven : 1;
     unsigned DIOrecSatCurGiven : 1;
     unsigned DIOrecEmissionCoeffGiven : 1;
     unsigned DIOsoftRevRecParamGiven : 1;
@@ -479,7 +479,7 @@ typedef struct sDIOmodel {       /* model structure for a diode */
     double DIObv_max; /* maximum voltage in reverse direction */
     double DIOid_max; /* maximum current */
     double DIOpd_max; /* maximum power dissipation */
-    double DIOte_max; /* maximum temperature */
+    double DIOtj_max; /* maximum junction temperature (C), tj_max, alias te_max */
     double DIOrecSatCur; /* Recombination saturation current */
     double DIOrecEmissionCoeff; /* Recombination emission coefficient */
     double DIOsoftRevRecParam; /* Soft reverse recovery parameter */
@@ -599,7 +599,7 @@ enum {
     DIO_MOD_FV_MAX,
     DIO_MOD_BV_MAX,
     DIO_MOD_ID_MAX,
-    DIO_MOD_TE_MAX,
+    DIO_MOD_TJ_MAX,
     DIO_MOD_PD_MAX,
     DIO_MOD_ISR,
     DIO_MOD_NR,

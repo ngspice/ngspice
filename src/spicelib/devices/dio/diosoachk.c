@@ -21,7 +21,7 @@ DIOsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
     double id;  /* current diode current */
     double pd;  /* current diode power */
     double pd_max;  /* maximum diode power */
-    double te;  /* current diode temperature */
+    double tj;  /* current junction temperature (C), with self-heating */
     int maxwarns;
     static int warns_fv = 0, warns_bv = 0, warns_id = 0, warns_pd = 0, warns_te = 0;
 
@@ -74,39 +74,26 @@ DIOsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
                       *(ckt->CKTstate0 + here->DIOcurrent) *
                       *(ckt->CKTstate0 + here->DIOcurrent) / here->DIOtConductance);
 
-            /* Calculate max power including derating:
-               up to tnom the derating is zero,
-               at maximum temp allowed the derating is 100%.
-               Device temperature by self-heating or given externally. */
-            if (here->DIOthermal && model->DIOrth0Given && model->DIOpd_maxGiven
-                && model->DIOte_maxGiven && model->DIOnomTempGiven) {
-                te = ckt->CKTrhsOld[here->DIOtempNode];
-                if (te < model->DIOnomTemp)
-                    pd_max = model->DIOpd_max;
-                else {
-                    pd_max = model->DIOpd_max - (te - model->DIOnomTemp) / model->DIOrth0;
-                    pd_max = (pd_max > 0) ? pd_max : 0.;
-                }
-                if (pd > pd_max)
-                    if (warns_pd < maxwarns) {
-                        soa_printf(ckt, (GENinstance*)here,
-                            "Pd=%.4g W at Vd=%.4g V and Te=%.4g C has exceeded Pd_max=%.4g W\n",
-                            pd, vd, te, pd_max);
-                        warns_pd++;
-                    }
-                if (te > model->DIOte_max)
+            /* self-heating: junction temperature = device temperature +
+               temperature rise dT at the thermal node */
+            if (DIOselfheat(here)) {
+                tj = here->DIOtemp + ckt->CKTrhsOld[here->DIOtempNode]
+                     - CONSTCtoK;
+                if (tj > model->DIOtj_max)
                     if (warns_te < maxwarns) {
                         soa_printf(ckt, (GENinstance*)here,
-                            "Te=%.4g C at Vd=%.4g V has exceeded te_max=%.4g C\n",
-                            te, vd, model->DIOte_max);
+                            "Tj=%.4g C at Vd=%.4g V has exceeded tj_max=%.4g C\n",
+                            tj, vd, model->DIOtj_max);
                         warns_te++;
                     }
-
             }
-            /* Derating of max allowed power dissipation, without self-heating,
-            external temp given by .temp (global) or instance parameter 'temp',
-            therefore no temperature limits are calculated */
-            else if (!here->DIOthermal && model->DIOrth0Given && model->DIOpd_maxGiven && model->DIOnomTempGiven) {
+
+            /* Derating of max allowed power dissipation with the ambient
+               (device) temperature, given by .temp (global) or instance
+               parameter 'temp', rth0 junction to ambient: up to tnom the
+               derating is zero. With self-heating the junction temperature
+               is checked above against tj_max. */
+            if (model->DIOrth0Given && model->DIOpd_maxGiven && model->DIOnomTempGiven) {
                 if (here->DIOtemp < model->DIOnomTemp)
                     pd_max = model->DIOpd_max;
                 else {
@@ -116,7 +103,7 @@ DIOsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
                 if (pd > pd_max)
                     if (warns_pd < maxwarns) {
                         soa_printf(ckt, (GENinstance*)here,
-                            "Pd=%.4g W at Vd=%.4g V and Te=%.4g C has exceeded Pd_max=%.4g W\n",
+                            "Pd=%.4g W at Vd=%.4g V and Tamb=%.4g C has exceeded Pd_max=%.4g W\n",
                             pd, vd, here->DIOtemp - CONSTCtoK, pd_max);
                         warns_pd++;
                     }

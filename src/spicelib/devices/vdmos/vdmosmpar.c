@@ -298,9 +298,9 @@ VDMOSmParam(int param, IFvalue *value, GENmodel *inModel)
             model->VDMOSidr_max = value->rValue;
             model->VDMOSidr_maxGiven = TRUE;
             break;
-        case VDMOS_MOD_TE_MAX:
-            model->VDMOSte_max = value->rValue;
-            model->VDMOSte_maxGiven = TRUE;
+        case VDMOS_MOD_TJ_MAX:
+            model->VDMOStj_max = value->rValue;
+            model->VDMOStj_maxGiven = TRUE;
             break;
         case VDMOS_MOD_RTH_EXT:
             model->VDMOSrth_ext = value->rValue;
