@@ -901,7 +901,8 @@ done:
 void *
 cx_ifft(void *data, short int type, int length, int *newlength, short int *newtype, struct plot *pl, struct plot *newpl, int grouping)
 {
-    ngcomplex_t *indata = (ngcomplex_t *) data;
+    ngcomplex_t *indata;
+    ngcomplex_t *indata_alloc = NULL;   /* Enhancement-275: real input converted here */
     int i, tpts;
     double span;
     double *xscale;
@@ -928,6 +929,25 @@ cx_ifft(void *data, short int type, int length, int *newlength, short int *newty
     if ((type != VF_REAL) && (type != VF_COMPLEX)) {
         fprintf(cp_err, "Internal error cx_ifft: argument has wrong data\n");
         return (NULL);
+    }
+    /* Enhancement-275: cx_ifft always cast `data` to ngcomplex_t*, but a VF_REAL
+     * input is a plain double[length] -- reading it as ngcomplex_t[length] runs
+     * 2x past the buffer (heap-buffer-overflow READ). Reject a degenerate length
+     * and build a proper complex array (imag = 0) for the real case, the way
+     * cx_fft already distinguishes the two. */
+    if (length < 2) {
+        fprintf(cp_err, "Error: ifft needs an input vector of length >= 2\n");
+        return (NULL);
+    }
+    if (type == VF_REAL) {
+        double *rd = (double *) data;
+        indata = indata_alloc = TMALLOC(ngcomplex_t, length);
+        for (i = 0; i < length; i++) {
+            indata[i].cx_real = rd[i];
+            indata[i].cx_imag = 0.0;
+        }
+    } else {
+        indata = (ngcomplex_t *) data;
     }
 
 #ifdef HAVE_LIBFFTW3
@@ -1058,6 +1078,8 @@ cx_ifft(void *data, short int type, int length, int *newlength, short int *newty
 
 #endif
 
+    if (indata_alloc)                   /* Enhancement-275 */
+        tfree(indata_alloc);
     return ((void *) outdata);
 }
 
