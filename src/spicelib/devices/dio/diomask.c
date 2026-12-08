@@ -190,8 +190,8 @@ DIOmAsk (CKTcircuit *ckt, GENmodel *inModel, int which, IFvalue *value)
         case DIO_MOD_PD_MAX:
             value->rValue = model->DIOpd_max;
             return(OK);
-        case DIO_MOD_TE_MAX:
-            value->rValue = model->DIOte_max;
+        case DIO_MOD_TJ_MAX:
+            value->rValue = model->DIOtj_max;
             return(OK);
         case DIO_MOD_ISR:
             value->rValue = model->DIOrecSatCur;

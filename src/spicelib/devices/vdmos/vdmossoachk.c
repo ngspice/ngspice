@@ -24,7 +24,7 @@ VDMOSsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
     double idr;  /* current reverse diode current */
     double pd;  /* current VDMOS power dissipation */
     double pd_max;  /* maximum VDMOS power */
-    double te;  /* current VDMOS temperature */
+    double tc;  /* current case temperature (C), with self-heating */
 
     if (!ckt) {
         warns_vgs = 0;
@@ -201,26 +201,30 @@ VDMOSsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
                 pd += here->VDMOSgateConductance   * Vrg*Vrg;
                 pd += here->VDIOtConductance       * Vrb*Vrb;
             }
+            /* self-heating: derating of pd_max with the case temperature
+               (as in the data sheets, Pd_max(Tc)), the junction temperature
+               (node Tj, in C) is checked against tj_max */
             if (VDMOSselfheat(here)) {
-                te = ckt->CKTrhsOld[here->VDMOStcaseNode];
-                if (te < model->VDMOStnom - CONSTCtoK)
+                double tj = ckt->CKTrhsOld[here->VDMOStempNode];
+                tc = ckt->CKTrhsOld[here->VDMOStcaseNode];
+                if (tc < model->VDMOStnom - CONSTCtoK)
                     pd_max = model->VDMOSpd_max;
                 else {
-                    pd_max = model->VDMOSpd_max - (te - model->VDMOStnom + CONSTCtoK) * model->VDMOSderating;
+                    pd_max = model->VDMOSpd_max - (tc - model->VDMOStnom + CONSTCtoK) * model->VDMOSderating;
                     pd_max = (pd_max > 0) ? pd_max : 0.;
                 }
                 if (pd > pd_max)
                     if (warns_pd < maxwarns) {
                         soa_printf(ckt, (GENinstance*)here,
-                            "Pd=%.4g W at Vd=%.4g V and Te=%.4g C has exceeded Pd_max=%.4g W\n",
-                            pd, vds, te, pd_max);
+                            "Pd=%.4g W at Vd=%.4g V and Tc=%.4g C has exceeded Pd_max=%.4g W\n",
+                            pd, vds, tc, pd_max);
                         warns_pd++;
                     }
-                if (te > model->VDMOSte_max)
+                if (tj > model->VDMOStj_max)
                     if (warns_te < maxwarns) {
                         soa_printf(ckt, (GENinstance*)here,
-                            "Te=%.4g C at Vd=%.4g V has exceeded te_max=%.4g C\n",
-                            te, vds, model->VDMOSte_max);
+                            "Tj=%.4g C at Vd=%.4g V has exceeded tj_max=%.4g C\n",
+                            tj, vds, model->VDMOStj_max);
                         warns_te++;
                     }
 
@@ -238,7 +242,7 @@ VDMOSsoaCheck(CKTcircuit *ckt, GENmodel *inModel)
                 if (pd > pd_max)
                     if (warns_pd < maxwarns) {
                         soa_printf(ckt, (GENinstance*)here,
-                            "Pd=%.4g W at Vd=%.4g V and Te=%.4g C has exceeded Pd_max=%.4g W\n",
+                            "Pd=%.4g W at Vd=%.4g V and Tamb=%.4g C has exceeded Pd_max=%.4g W\n",
                             pd, vds, here->VDMOStemp - CONSTCtoK, pd_max);
                         warns_pd++;
                     }

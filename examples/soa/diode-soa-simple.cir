@@ -4,12 +4,13 @@ SOA test for generic diode, including self-heating
 
 .temp  100
 
-vtamb tamb 0 27
+* the voltage at the thermal node tj is the temperature rise above the
+* device temperature (here .temp 100), so Rtj goes to ground
 
 v1 1 0 0.7
 R1 1 0 100 ; just a parallel resistor
 Dth1 1 0 tj dmod1 thermal
-Rtj tj tamb 100 ; the thermal resistance junction to ambient
+Rtj tj 0 100 ; the thermal resistance junction to ambient
 * diode model parameters include all SOA parameters
 .model dmod1 d (rs=200m bv=21 rth0=1e6 tnom=25 fv_max=1.5 bv_max=20 id_max=1.5 pd_max=1 te_max=175)
 

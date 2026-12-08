@@ -4,12 +4,16 @@ SOA test for generic diode, including self-heating
 
 *.temp  200
 
+* ambient temperature, used in the calculations below only: the voltage
+* at the thermal node tj is the temperature rise above the device
+* temperature (.temp or instance parameter temp), so Rtj goes to ground
+.temp 27
 vtamb tamb 0 27
 
 v1 1 0 0.7
 R1 1 0 100 ; just a parallel resistor
 D1 1 0 tj dmod thermal
-Rtj tj tamb 100 ; the thermal resistance junction to ambient
+Rtj tj 0 100 ; the thermal resistance junction to ambient
 * diode model parameters include all SOA parameters
 .model dmod d (rs=200m bv=21 rth0=1e6 tnom=25 fv_max=1.5 bv_max=20 id_max=1.5 pd_max=1 te_max=175)
 
@@ -62,8 +66,8 @@ plot iid soa loglog ylimit 10m 10 xlimit 0.1 1 title 'Diode SOA (safe operating 
 
 
 unlet pdmax
-let pdmax = @dmod[pd_max] - (v(tj) - tnom) / @Rtj[r]
-let tdio = v(tj)
+let pdmax = @dmod[pd_max] - (v(tj) + v(tamb) - tnom) / @Rtj[r]
+let tdio = v(tj) + v(tamb)
 
 echo
 *echo pdmax $&pdmax 
