@@ -79,7 +79,16 @@ endforeach()
 list(LENGTH _ngspice_headers _n)
 message(STATUS "headers: ${_n_found} of ${_n} available")
 
-if(EXISTS "/proc/meminfo")
+# /proc/meminfo must exist for the target, not just where CMake runs: a CMake
+# from the MSYS shell sees the /proc of the MSYS runtime, and a cross build
+# sees the /proc of the build host, while the compiler targets Windows.
+# configure has the same outcome, because AC_CHECK_HEADERS asks the compiler.
+check_c_source_compiles("
+    #ifdef _WIN32
+    #error target is Windows
+    #endif
+    int main(void) { return 0; }" _ngspice_target_not_windows)
+if(_ngspice_target_not_windows AND EXISTS "/proc/meminfo")
     set(HAVE__PROC_MEMINFO 1)
 endif()
 
