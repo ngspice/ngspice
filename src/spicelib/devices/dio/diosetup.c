@@ -33,15 +33,24 @@ DIOsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
     /*  loop through all the diode models */
     for( ; model != NULL; model = DIOnextModel(model)) {
 
-        if(!model->DIOlevelGiven) {
+        if (!model->DIOlevelGiven)
             model->DIOlevel = 1;
-        } else if (model->DIOlevel == 2) {
+
+        switch (model->DIOlevel) {
+        case 1: case 3: case 6:
+            break;
+        case 2:
             SPfrontEnd->IFerrorf(ERR_FATAL,
                 "%s: Diode model level 2 is not supported.", model->DIOmodName);
             return(E_BADPARM);
-        } else if (model->DIOlevel == 4) {
+        case 4:
             SPfrontEnd->IFerrorf(ERR_FATAL,
                 "%s: Diode model level 4 (JUNCAP1) is not supported.", model->DIOmodName);
+            return(E_BADPARM);
+        default:
+            SPfrontEnd->IFerrorf(ERR_FATAL,
+                "%s: Diode model level %d is unknown (valid: 1, 3, 6).",
+                model->DIOmodName, model->DIOlevel);
             return(E_BADPARM);
         }
 
