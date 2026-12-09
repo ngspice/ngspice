@@ -44,6 +44,8 @@ compiler is needed.
 ## Windows, MSYS2
 
 Works in the UCRT64 and the MINGW64 shell, not in the plain MSYS shell.
+cmake and gcc must belong to that shell: `which cmake gcc` shows `/ucrt64/bin`
+(or `/mingw64/bin`) for both, never `/usr/bin`.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -224,6 +226,7 @@ package the bundled KLU is compiled in and no DLL is needed.
 | Debug binary although Release was wanted | Visual Studio needs `--config Release`, `ctest -C Release`. |
 | `<config> was not built` at install time | Build and install used different `--config`. |
 | `FFTW3 ... not found`, path says `dll32` | The compiler targets 32 bit. Use the x64 prompt and a fresh build directory. |
+| MSYS2: configure stops, naming the `MSYS2 base system` or two environments | cmake and gcc come from different MSYS2 environments. Install both for your shell, e.g. `mingw-w64-ucrt-x86_64-{cmake,gcc}`; `which cmake gcc` must show `/ucrt64/bin` for both. Use a fresh build directory. |
 | `bison >= 3.0 is required` | Install bison and flex, or unpack winflexbison next to the ngspice directory. |
 | Installed ngspice does not find `spinit` | `CMAKE_INSTALL_PREFIX` was not set when configuring. |
 | `out of date: src/.../CMakeLists.txt` | A `Makefile.am` was changed. Run `python3 cmake/am2cmake.py`. |

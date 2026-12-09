@@ -65,6 +65,9 @@ if(MSVC)
     enable_language(CXX)
 endif()
 
+# MSYS2: cmake, compiler and shell must belong to the same environment
+include(cmake/NgspiceMsys2.cmake)
+
 # Some compilers (seen with Intel icx) leave CMAKE_EXECUTABLE_FORMAT unset,
 # then Ninja refuses the RPATH rewrite on install. Linux is always ELF.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_EXECUTABLE_FORMAT STREQUAL "ELF")
