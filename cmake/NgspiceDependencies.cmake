@@ -75,6 +75,14 @@ if(NGSPICE_WITH_FFTW3)
             endif()
         endif()
 
+        # MinGW: find_library() looks for .dll.a/.a/.lib only, but the GNU
+        # linker links against the DLL itself, so no import library is needed.
+        if(MINGW AND NOT FFTW3_LIBRARY
+           AND EXISTS "${NGSPICE_FFTW3_DIR}/libfftw3-3.dll")
+            set(FFTW3_LIBRARY "${NGSPICE_FFTW3_DIR}/libfftw3-3.dll"
+                CACHE FILEPATH "" FORCE)
+        endif()
+
         if(FFTW3_INCLUDE_DIR AND FFTW3_LIBRARY)
             message(STATUS "Using FFTW3 from ${NGSPICE_FFTW3_DIR}")
         endif()
@@ -124,7 +132,11 @@ if(NGSPICE_WITH_FFTW3)
             string(APPEND _msg
                 "\nThis is a ${_fftw_bits} bit build, so the directory looked "
                 "for was\n    ${NGSPICE_FFTW3_DIR}")
-            if(EXISTS "${_fftw_other}")
+            if(EXISTS "${NGSPICE_FFTW3_DIR}")
+                string(APPEND _msg
+                    "\nThe directory exists, but fftw3.h or libfftw3-3.dll "
+                    "(MSVC: libfftw3-3.def) is missing there.")
+            elseif(EXISTS "${_fftw_other}")
                 string(APPEND _msg
                     "\n\n*** ${_fftw_other} exists, but the current toolchain "
                     "targets ${_fftw_bits} bit. ***\n"
