@@ -297,7 +297,7 @@ cm_core(ARGS)
             dout_din = NAN;
             B_out    = NAN;
 
-            for (i = 1; i < size; i++)
+            for (i = 1; i < size - 1; i++)
                 if (H_input < (H[i].rvalue + H[i+1].rvalue) / 2.0) {
                     /* approximate position known... */
 

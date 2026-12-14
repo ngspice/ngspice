@@ -504,7 +504,7 @@ void cm_pwl(ARGS)  /* structure holding parms,
                /*** must determine position progressively & then  ***/
                /*** calculate required output.                    ***/
 
-            for (i=1; i<size; i++) {
+            for (i=1; i<size - 1; i++) {
 
                 if (x_input < (x[i] + x[i+1])/2.0) {
                                    /* approximate position known...          */
