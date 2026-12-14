@@ -8304,8 +8304,10 @@ static void inp_fix_temper_in_param(struct card *deck)
 /* store a copy of 'name' in hash table 'tab', remember it in 'keys' */
 static void stat_known_add(NGHASHPTR tab, wordlist **keys, char *name)
 {
-    if (nghash_find(tab, name))
+    if (nghash_find(tab, name)) {
+        tfree(name);
         return;
+    }
     *keys = wl_cons(name, *keys);
     nghash_insert(tab, name, name);
 }
