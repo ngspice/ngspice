@@ -24,7 +24,9 @@ enum simulation_types {
   SV_PHASE,
   SV_DB,
   SV_CAPACITANCE,
-  SV_CHARGE
+  SV_CHARGE,
+  SV_TEMPERATURE,
+  SV_PHASE_DEGREE
 };
 
 #endif
