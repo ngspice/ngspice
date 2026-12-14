@@ -73,8 +73,9 @@ typedef struct OsdiExtraInstData {
   uint32_t eval_flags;
 
   /* Waveform history for absdelay — one row per slot, indexed by timepoint. */
-  double **delay_hist;        /* [absdelay_count][capacity]  */
-  uint32_t delay_hist_cap;    /* allocated timepoints in each row  */
+  double **delay_hist;         /* [absdelay_count][capacity]  */
+  uint32_t delay_hist_cap;     /* allocated timepoints in each row  */
+  bool delay_hist_initialized; /* true once delay_hist[k][0] holds t=0 OP */
 
   /* Pre-allocated KLU/sparse matrix pointers for the delay equation rows.
    * delay_jac_y[k] points to the (z_row, y_synth_col) entry,

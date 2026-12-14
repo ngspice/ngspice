@@ -141,6 +141,8 @@ static void absdelay_stamp_dc(void *inst, OsdiExtraInstData *extra,
   uint32_t *node_mapping =
       (uint32_t *)(((char *)inst) + descr->node_mapping_offset);
 
+  extra->delay_hist_initialized = false;
+
   for (uint32_t k = 0; k < n; k++) {
     /* V(z) - V(y_synth) = 0  →  jac[z,y]+=1, jac[z,z]+=-1, rhs[z]+=0 */
     *(extra->delay_jac_y[k]) += 1.0;
@@ -169,7 +171,7 @@ static void absdelay_stamp_tran(CKTcircuit *ckt, GENinstance *gen_inst,
       (uint32_t *)(((char *)inst) + descr->node_mapping_offset);
 
   /* On the first transient call: allocate CKTtimePoints if needed and
-   * initialize the history arrays.                                        */
+   * initialize the history arrays from the converged t=0 operating point. */
   if (is_init_tran) {
     absdelay_ensure_timepoints(ckt);
     uint32_t cap = (uint32_t)(ckt->CKTtimeListSize > 0
@@ -178,17 +180,17 @@ static void absdelay_stamp_tran(CKTcircuit *ckt, GENinstance *gen_inst,
     if (extra->delay_hist_cap < cap) {
       absdelay_grow_hist(extra, n, cap);
     }
-    /* Initialize hist[k][0] to 0.0 (V_y at t=0 before the transient begins).
-     * CKTtimePoints[0] was set to 0.0 by absdelay_ensure_timepoints.
-     * OSDIaccept() will update hist[k][ti] for ti >= 1 as timepoints are
-     * accepted.  For the very first timestep, the output is forced to track
-     * the input (pass-through IC) so the matrix is non-singular.          */
-    for (uint32_t k = 0; k < n; k++) {
-      extra->delay_hist[k][0] = 0.0;
-      *(extra->delay_jac_y[k]) += 1.0;
-      *(extra->delay_jac_z[k]) += -1.0;
+    /* Seed hist[k][0] once from the converged MODETRANOP (or UIC) value in
+     * CKTrhsOld before transient stepping advances CKTrhsOld.
+     * Guarding with delay_hist_initialized prevents a failed-step retry
+     * (where dctran.c re-asserts MODEINITTRAN) from overwriting t=0. */
+    if (!extra->delay_hist_initialized) {
+      for (uint32_t k = 0; k < n; k++) {
+        uint32_t y_mapped = node_mapping[descr->absdelays[k].y_node];
+        extra->delay_hist[k][0] = ckt->CKTrhsOld[y_mapped];
+      }
+      extra->delay_hist_initialized = true;
     }
-    return;
   }
 
   /* Ensure history capacity matches CKTtimeListSize growth */
