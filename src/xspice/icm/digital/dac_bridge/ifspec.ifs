@@ -20,14 +20,12 @@ SUMMARY
 
 NAME_TABLE:
 
-
 C_Function_Name:       cm_dac_bridge
 Spice_Model_Name:      dac_bridge
 Description:           "digital-to-analog converter node bridge"
 
 
 PORT_TABLE:
-
 
 Port_Name:           in                 out
 Description:         "input"            "output"
@@ -39,9 +37,7 @@ Vector_Bounds:        -                  -
 Null_Allowed:        no                 no
 
 
-
 PARAMETER_TABLE:
-
 
 Parameter_Name:     out_low
 Description:        "analog output for 'ZERO' digital input"
@@ -55,7 +51,6 @@ Null_Allowed:       yes
 
 PARAMETER_TABLE:
 
-
 Parameter_Name:     out_high
 Description:        "analog output for 'ONE' digital input"
 Data_Type:          real
@@ -68,7 +63,6 @@ Null_Allowed:       yes
 
 PARAMETER_TABLE:
 
-
 Parameter_Name:     out_undef
 Description:        "analog output for 'UNDEFINED' digital input"
 Data_Type:          real
@@ -80,7 +74,6 @@ Null_Allowed:       yes
 
 
 PARAMETER_TABLE:
-
 
 Parameter_Name:     input_load
 Description:        "capacitive input load (F)"
