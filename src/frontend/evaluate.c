@@ -974,8 +974,10 @@ apply_func(struct func *func, struct pnode *arg)
         vec_new(t);
 
         /* try to figure out the v_type, depending on the function */
+        /* The unit is fixed here, when the phase is computed: cx_degrees
+         * may change later, but the data of this vector do not. */
         if (eq(func->fu_name, "cph") || eq(func->fu_name, "ph"))
-            t->v_type = SV_PHASE;
+            t->v_type = cx_degrees ? SV_PHASE_DEGREE : SV_PHASE;
         else if (eq(func->fu_name, "db"))
             t->v_type = SV_DB;
 

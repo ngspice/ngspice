@@ -59,7 +59,8 @@ static struct type types[NUMTYPES] = {
     { "decibel", "dB", FALSE, FALSE },
     { "capacitance", "F", FALSE, FALSE },
     { "charge", "C", FALSE, FALSE },
-    { "temperature", "Celsius", FALSE, FALSE }
+    { "temperature", "Celsius", FALSE, FALSE },
+    { "phase-degree", "Degree", FALSE, FALSE }
 };
 
 /* The stuff for plot names. */
@@ -354,13 +355,8 @@ com_dftype(wordlist *wl)
 char *
 ft_typabbrev(int typenum)
 {
-    if ((typenum < NUMTYPES) && (typenum >= 0)) {
-        char* tp = types[typenum].t_abbrev;
-        if (tp && cieq("rad", tp) && cx_degrees)
-            return ("Degree");
-        else
-            return tp;
-    }
+    if ((typenum < NUMTYPES) && (typenum >= 0))
+        return (types[typenum].t_abbrev);
     else
         return (NULL);
 }
