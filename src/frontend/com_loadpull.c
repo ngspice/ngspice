@@ -411,7 +411,9 @@ void com_loadpull(wordlist *wl)
                names them instead of showing four identical "notype" rows. */
 #define LP_VEC_T(nm, arr, ty) \
             d = dvec_alloc(copy(nm), ty, (short)(VF_REAL|VF_PERMANENT), k, NULL); \
-            for (i = 0; i < k; i++) d->v_realdata[i] = (arr)[i]; vec_new(d);
+            for (i = 0; i < k; i++) \
+                d->v_realdata[i] = (arr)[i]; \
+            vec_new(d);
 #define LP_VEC(nm, arr) LP_VEC_T(nm, arr, SV_NOTYPE)
             LP_VEC("gamma_re", gre)      /* first permanent -> scale */
             LP_VEC("gamma_im", gim)
