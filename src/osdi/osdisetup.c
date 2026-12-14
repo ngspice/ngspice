@@ -331,6 +331,7 @@ int OSDIsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt,
         extra->delay_jac_z_cx = TMALLOC(double *, n);
         extra->delay_hist  = TMALLOC(double *, n);
         extra->delay_hist_cap = 0;
+        extra->delay_hist_initialized = false;
 
         for (uint32_t k = 0; k < n; k++) {
           int y_spice = (int)node_mapping[descr->absdelays[k].y_node];
@@ -446,6 +447,7 @@ static void free_absdelay_data(OsdiExtraInstData *extra, uint32_t n) {
     tfree(extra->delay_hist);
   }
   extra->delay_hist_cap = 0;
+  extra->delay_hist_initialized = false;
 
   tfree(extra->delay_jac_y);
   tfree(extra->delay_jac_z);
