@@ -466,6 +466,8 @@ MIFsetup(
 
 void MIF_call_back(MIFinstance *here, Mif_Callback_Reason_t reason)
 {
+    NG_IGNORE(reason);
+
     if (here->callback) {
         Mif_Private_t cm_data;
 
