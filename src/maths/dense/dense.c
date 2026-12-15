@@ -734,6 +734,8 @@ cplx ctrace(CMat* A) {
 
 
 Mat* adjoint(Mat* A) {
+	if (A->row == 1 && A->col == 1)
+		return eye(1);
 	Mat* B = newmatnoinit(A->row, A->col);
 	Mat* A1 = newmatnoinit(A->row - 1, A->col);
 	Mat* A2 = newmatnoinit(A->row - 1, A->col - 1);
@@ -770,10 +772,7 @@ CMat* cadjoint(CMat* A) {
 	   0x0 and then negative-sized minors (a 1-port .sp analysis died
 	   with "malloc: can't allocate -8 bytes"). */
 	if (A->row == 1 && A->col == 1) {
-		CMat* B1 = newcmatnoinit(1, 1);
-		B1->d[0][0].re = 1.0;
-		B1->d[0][0].im = 0.0;
-		return B1;
+		return ceye(1);
 	}
 	CMat* B = newcmatnoinit(A->row, A->col);
 	CMat* A1 = newcmatnoinit(A->row - 1, A->col);
