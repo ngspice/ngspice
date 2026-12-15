@@ -95,6 +95,10 @@ examples/rf/**/*.py
 examples/rf/**/*.plt
 examples/rf/**/*.png
 
+examples/osdi/**/*.exp
+examples/osdi/**/*.lib
+examples/osdi/**/*.osdi
+
 build*/
 prof/
 
