@@ -1,0 +1,14 @@
+Example of a one-port simulation
+*
+*
+V1 in 0 dc 0 ac 1 portnum 1 z0 100 pwr 0.001 freq 2.3e9
+Rl in 0 50
+
+.sp lin 100 1e8 1e9  1
+
+.control
+run
+plot S_1_1
+.endc
+
+.end
