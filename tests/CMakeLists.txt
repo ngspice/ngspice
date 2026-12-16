@@ -69,7 +69,8 @@ if(NGSPICE_ENABLE_OSDI)
     add_library(dummy_modules MODULE osdi/dummy_modules.c)
     add_library(dummy_modules_tenfold MODULE osdi/dummy_modules.c)
     target_compile_definitions(dummy_modules_tenfold PRIVATE CONDUCTANCE_FACTOR=10)
-    foreach(_module_library dummy_modules dummy_modules_tenfold)
+    add_library(dummy_absdelay MODULE osdi/dummy_absdelay.c)
+    foreach(_module_library dummy_modules dummy_modules_tenfold dummy_absdelay)
         target_include_directories(${_module_library} PRIVATE "${CMAKE_SOURCE_DIR}/src/osdi")
         # $<0:> keeps multi-config generators from adding a Debug or Release directory
         set_target_properties(${_module_library} PROPERTIES
