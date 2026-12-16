@@ -103,10 +103,14 @@ TRAaccept(CKTcircuit *ckt, GENmodel *inModel)
                 d4 = (v5-v6)/ckt->CKTdeltaOld[1];
                 /*printf("%s: at %g derivs are %g, %g and %g, %g\n",
                         here->TRAname,ckt->CKTtime,d1,d2,d3,d4);*/
+                // roundoff noise of size vntol in v1..v6 appears as a derivative
+                // change of vntol/delta; it must not trigger a breakpoint
+                double noise = ckt->CKTvoltTol /
+                        MIN(ckt->CKTdeltaOld[0], ckt->CKTdeltaOld[1]);
                 if( (fabs(d1-d2) >= here->TRAreltol*MAX(fabs(d1),fabs(d2))+
-                        here->TRAabstol) ||
+                        here->TRAabstol + noise) ||
                         (fabs(d3-d4) >= here->TRAreltol*MAX(fabs(d3),fabs(d4))+
-                        here->TRAabstol) ) {
+                        here->TRAabstol + noise) ) {
                     double when;
 
                     /* Derivative changed - need to schedule after delay */

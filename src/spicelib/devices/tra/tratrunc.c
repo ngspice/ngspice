@@ -21,6 +21,7 @@ TRAtrunc(GENmodel *inModel, CKTcircuit *ckt, double *timeStep)
     double v1,v2,v3,v4;
     double v5,v6,d1,d2,d3,d4;
     double tmp;
+    double noise;
 
     /*  loop through all the transmission line models */
     for( ; model != NULL; model = TRAnextModel(model)) {
@@ -47,10 +48,13 @@ TRAtrunc(GENmodel *inModel, CKTcircuit *ckt, double *timeStep)
             d4 = (v5-v6)/ckt->CKTdeltaOld[2];
             /*printf("%s: at %g derivs are %g, %g and %g, %g\n",
                     here->TRAname,ckt->CKTtime,d1,d2,d3,d4);*/
+            // ignore apparent derivative changes caused by roundoff noise
+            noise = ckt->CKTvoltTol /
+                    MIN(ckt->CKTdeltaOld[1], ckt->CKTdeltaOld[2]);
             if( (fabs(d1-d2) >= here->TRAreltol*MAX(fabs(d1),fabs(d2))+
-                    here->TRAabstol) ||
+                    here->TRAabstol + noise) ||
                     (fabs(d3-d4) >= here->TRAreltol*MAX(fabs(d3),fabs(d4))+
-                    here->TRAabstol) ) {
+                    here->TRAabstol + noise) ) {
                 /* derivitive changing - need to schedule after delay */
                 /*printf("%s:  at %g set for %g\n",here->TRAname,
                     ckt->CKTtime,
