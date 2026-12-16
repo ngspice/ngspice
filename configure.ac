@@ -1510,6 +1510,7 @@ AC_CONFIG_FILES([Makefile
                  tests/mos6/Makefile
                  tests/osdi/Makefile
                  tests/osdi/osdi-bind/Makefile
+                 tests/osdi/osdi-absdelay/Makefile
                  tests/polezero/Makefile
                  tests/regression/Makefile
                  tests/regression/subckt-processing/Makefile
