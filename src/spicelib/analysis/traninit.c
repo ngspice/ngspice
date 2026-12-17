@@ -33,7 +33,8 @@ int TRANinit(CKTcircuit	*ckt, JOB *anal)
             ckt->CKTmaxStep = ( ckt->CKTfinalTime - ckt->CKTinitTime )/50.0;
     }
 
-    ckt->CKTdelmin = 1e-11*ckt->CKTmaxStep;	/* XXX */
+    if (ckt->CKTdelmin == 0)
+        ckt->CKTdelmin = 1e-11*ckt->CKTmaxStep;	/* otherwise set as .option delmin */
     ckt->CKTmode = job->TRANmode;
 
     return OK;

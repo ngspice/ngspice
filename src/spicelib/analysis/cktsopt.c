@@ -59,6 +59,14 @@ CKTsetOpt(CKTcircuit *ckt, JOB *anal, int opt, IFvalue *val)
     case OPT_TRTOL:
         task->TSKtrtol = val->rValue;
         break;
+    case OPT_DELMIN:
+        task->TSKdelmin = val->rValue;
+        /* Check option delmin for consistency */
+        if (task->TSKdelmin < 0) {
+            task->TSKdelmin = 0;
+            fprintf(stderr, "\nWarning -- Option delmin < 0 not allowed, set to max. stepsize\n\n");
+        }
+        break;
     case OPT_CHGTOL:
         task->TSKchgtol = val->rValue;
         break;
@@ -270,6 +278,7 @@ static IFparm OPTtbl[] = {
  { "rshunt", OPT_RSHUNT, IF_SET|IF_REAL, "Shunt resistor from analog nodes to ground" },
  { "noopiter", OPT_NOOPITER,IF_SET|IF_FLAG,"Go directly to gmin stepping" },
  { "gmin", OPT_GMIN,IF_SET|IF_REAL,"Minimum conductance" },
+ { "delmin", OPT_DELMIN,IF_SET|IF_REAL,"Minimum time step" },
  { "gshunt", OPT_GSHUNT,IF_SET|IF_REAL,"Shunt conductance" },
  { "reltol", OPT_RELTOL,IF_SET|IF_REAL ,"Relative error tolerence"},
  { "abstol", OPT_ABSTOL,IF_SET|IF_REAL,"Absolute error tolerence" },

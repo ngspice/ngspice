@@ -73,6 +73,7 @@ com_option(wordlist *wl)
         printf("vntol       (voltage) = %g\n", circuit->CKTvoltTol);
         printf("pivtol      (pivot)   = %g\n", circuit->CKTpivotAbsTol);
         printf("minbreak    (time)    = %g\n", circuit->CKTminBreak);
+        printf("delmin      (time)    = %g\n", circuit->CKTdelmin);
 
         printf("\nTolerances (relative):\n");
         printf("reltol      (current) = %g\n", circuit->CKTreltol);
@@ -101,8 +102,6 @@ com_option(wordlist *wl)
         printf("gshunt = %g\n", circuit->CKTgshunt);
         printf("cshunt = %g\n", circuit->CKTcshunt);
         printf("rshunt = %g\n", circuit->CKTrshunt);
-
-        printf("delmin = %g\n", circuit->CKTdelmin);
 
         printf("\nDefault parameters for MOS devices\n");
         printf("Default M: %f\n", circuit->CKTdefaultMosM);
