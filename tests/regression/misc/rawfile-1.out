@@ -1,0 +1,48 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: rawfile-1: write a binary and an ascii raw file and read both back
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+No. of Data Rows : 1
+binary raw file "rawfile-1-bin.raw"
+ASCII raw file "rawfile-1-ascii.raw"
+Loading raw data file ("rawfile-1-bin.raw") ...
+done.
+Title:  rawfile-1: write a binary and an ascii raw file and read both back
+Name: Operating Point
+Date: Thu Dec 17 16:04:24  2026
+
+Here are the vectors currently active:
+
+Title: rawfile-1: write a binary and an ascii raw file and read both back
+Name: op2 (Operating Point)
+Date: Thu Dec 17 16:04:24  2026
+
+    v(in)               : voltage, real, 1 long [default scale]
+    v(in)               : voltage, real, 1 long
+    v(out)              : voltage, real, 1 long
+v(in) = 1.000000e+00
+v(out) = 7.500000e-01
+Loading raw data file ("rawfile-1-ascii.raw") ...
+done.
+Title:  rawfile-1: write a binary and an ascii raw file and read both back
+Name: Operating Point
+Date: Thu Dec 17 16:04:24  2026
+
+Here are the vectors currently active:
+
+Title: rawfile-1: write a binary and an ascii raw file and read both back
+Name: op3 (Operating Point)
+Date: Thu Dec 17 16:04:24  2026
+
+    v(in)               : voltage, real, 1 long [default scale]
+    v(in)               : voltage, real, 1 long
+    v(out)              : voltage, real, 1 long
+v(in) = 1.000000e+00
+v(out) = 7.500000e-01
+Note: Simulation executed from .control section
