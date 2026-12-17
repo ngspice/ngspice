@@ -71,6 +71,7 @@ enum {
     OPT_DEFW,
     OPT_DEFAD,
     OPT_DEFAS,
+    OPT_DELMIN,
     OPT_BYPASS,
     OPT_MAXORD,
     OPT_ITERS,
