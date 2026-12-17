@@ -1,0 +1,21 @@
+rawfile-1: write a binary and an ASCII raw file and read both back
+
+v1 in 0 dc 1
+r1 in out 1k
+r2 out 0 3k
+
+.control
+op
+* keep the vector listing of "load" in a fixed order on all platforms
+set nosort
+set filetype=binary
+write rawfile-1-bin.raw v(in) v(out)
+set filetype=ascii
+write rawfile-1-ascii.raw v(in) v(out)
+load rawfile-1-bin.raw
+print v(in) v(out)
+load rawfile-1-ascii.raw
+print v(in) v(out)
+.endc
+
+.end
