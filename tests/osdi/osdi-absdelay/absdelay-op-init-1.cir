@@ -1,0 +1,84 @@
+* OSDI absdelay: seed transient history from DC operating point
+*
+* Covers three cases beyond V(in,0) = 0:
+*   1) Ramp starting immediately at t=0 from a 2 V DC OP (catches both
+*      zero-initialized history and first-step MODEINITTRAN pass-through).
+*   2) Synthesized internal expression (gain * V(in) + offset) driven by a
+*      sine wave starting with nonzero slope at t=0.
+*   3) Resistive feedback around absdelay where DC OP depends on the
+*      absdelay_stamp_dc pass-through.
+
+.options noinit
+.model dly_unity dummy_absdelay (td=2n)
+.model dly_expr  dummy_absdelay (td=2n gain=2.0 offset=-0.5)
+
+* Case 1: ramp starting at t=0 from 2 V DC OP
+v_ramp in_ramp 0 pwl(0 2.0 2n 4.0 5n 4.0)
+n_ramp in_ramp out_ramp dly_unity
+
+* Case 2: internal expression y = 2 * V(in) - 0.5, DC OP = 2.5 V
+v_sin in_sin 0 sin(1.5 0.5 250Meg)
+n_expr in_sin out_expr dly_expr
+
+* Case 3: resistive feedback around absdelay (DC OP: V(in_fb) = V(out_fb) = 3 V)
+v_fb src_fb 0 pwl(0 3.0 1n 5.0 5n 5.0)
+r_in src_fb in_fb 1k
+r_fb out_fb in_fb 1k
+n_fb in_fb out_fb dly_unity
+
+.control
+pre_osdi dummy_absdelay.osdi
+
+tran 10p 5n
+
+let fail_count = 0
+
+* Case 1: pre-delay must hold 2 V (including step 1), then ramp linearly to 4 V
+let err1_pre = vecmax(abs(v(out_ramp) - 2.0) * (time <= 2.0e-9))
+let win1_post = (time >= 2.0e-9) & (time <= 4.0e-9)
+let err1_post = vecmax(abs(v(out_ramp) - (2.0 + (time - 2.0e-9) / 1.0e-9)) * win1_post)
+if err1_pre > 1e-9
+  echo "ERROR: case 1 pre-delay mismatch = $&err1_pre"
+  let fail_count = fail_count + 1
+end
+if err1_post > 1e-6
+  echo "ERROR: case 1 post-delay ramp mismatch = $&err1_post"
+  let fail_count = fail_count + 1
+end
+
+* Case 2: pre-delay must hold 2.5 V, then follow delayed scaled sine
+let err2_pre = vecmax(abs(v(out_expr) - 2.5) * (time <= 2.0e-9))
+let win2_post = (time >= 2.0e-9)
+let err2_post = vecmax(abs(v(out_expr) - (2.5 + sin(2 * pi * 250e6 * (time - 2.0e-9)))) * win2_post)
+if err2_pre > 1e-9
+  echo "ERROR: case 2 pre-delay mismatch = $&err2_pre"
+  let fail_count = fail_count + 1
+end
+if err2_post > 2e-3
+  echo "ERROR: case 2 post-delay sine mismatch = $&err2_post"
+  let fail_count = fail_count + 1
+end
+
+* Case 3: feedback loop holds 3 V for t <= 2n, then settles to 0.5*(5+3) = 4 V on [3n, 4n]
+let err3_pre = vecmax(abs(v(out_fb) - 3.0) * (time <= 2.0e-9))
+let win3_plat = (time >= 3.0e-9) & (time <= 4.0e-9)
+let err3_plat = vecmax(abs(v(out_fb) - 4.0) * win3_plat)
+if err3_pre > 1e-9
+  echo "ERROR: case 3 pre-delay feedback mismatch = $&err3_pre"
+  let fail_count = fail_count + 1
+end
+if err3_plat > 1e-6
+  echo "ERROR: case 3 delayed feedback plateau mismatch = $&err3_plat"
+  let fail_count = fail_count + 1
+end
+
+if fail_count > 0
+  echo "ERROR: $&fail_count checks failed"
+  quit 1
+else
+  echo "INFO: 0 failures"
+  quit 0
+end
+.endc
+
+.end

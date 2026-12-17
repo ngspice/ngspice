@@ -1,0 +1,65 @@
+* OSDI absdelay: re-initialization across runs and first-step retries
+*
+* Covers:
+*   1) Two transient runs with alter between them: absdelay_stamp_dc resets
+*      delay_hist_initialized so the second run re-seeds from the new OP.
+*   2) First-step timestep cut / retry (coarse initial step + fast nonlinear
+*      diode pulse forcing MODEINITTRAN re-entry) does not overwrite
+*      delay_hist[0] with a non-converged iterate.
+
+.options noinit
+.model dly_m dummy_absdelay (td=2n)
+.model d_fast d (is=1e-14 rs=1 cjo=1p)
+
+v_bias bias 0 dc 1.5
+v_step in_alt bias pwl(0 0.0 2n 1.0 5n 1.0)
+n_alt in_alt out_alt dly_m
+
+* Fast nonlinear diode stage in the same circuit to force a step-1 retry
+* when tran starts with a coarse max step.
+v_drv drv 0 pulse(0 5 0 1p 1p 2n 4n)
+r_drv drv dnode 50
+d_load dnode 0 d_fast
+
+.control
+pre_osdi dummy_absdelay.osdi
+
+let fail_count = 0
+
+* Run 1: initial bias = 1.5 V (coarse step forces step-1 truncation/retry)
+tran 200p 5n
+let err_r1_pre = vecmax(abs(v(out_alt) - 1.5) * (time <= 2.0e-9))
+let err_r1_end = abs(v(out_alt)[length(v(out_alt)) - 1] - 2.5)
+if err_r1_pre > 1e-9
+  echo "ERROR: run 1 pre-delay mismatch = $&err_r1_pre"
+  let fail_count = fail_count + 1
+end
+if err_r1_end > 1e-9
+  echo "ERROR: run 1 final value mismatch = $&err_r1_end"
+  let fail_count = fail_count + 1
+end
+
+* Run 2: alter DC bias to 4.0 V and re-run transient
+alter v_bias = 4.0
+tran 200p 5n
+let err_r2_pre = vecmax(abs(v(out_alt) - 4.0) * (time <= 2.0e-9))
+let err_r2_end = abs(v(out_alt)[length(v(out_alt)) - 1] - 5.0)
+if err_r2_pre > 1e-9
+  echo "ERROR: run 2 pre-delay mismatch = $&err_r2_pre"
+  let fail_count = fail_count + 1
+end
+if err_r2_end > 1e-9
+  echo "ERROR: run 2 final value mismatch = $&err_r2_end"
+  let fail_count = fail_count + 1
+end
+
+if fail_count > 0
+  echo "ERROR: $&fail_count checks failed"
+  quit 1
+else
+  echo "INFO: 0 failures"
+  quit 0
+end
+.endc
+
+.end
