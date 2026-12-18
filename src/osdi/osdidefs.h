@@ -149,6 +149,11 @@ typedef struct OsdiExtraInstData {
    * into the snapshot.  persist_init flips true once seeded. */
   double *persist_snapshot;
   bool persist_init;
+  double attempt_time;   /* abstime of the timepoint currently being solved */
+  bool attempt_seen;     /* attempt_time is valid */
+  bool iter_valid;       /* cross_expr_arr holds an iterate of the current attempt */
+  bool fired_queue;      /* queue front was active in the last eval */
+  int32_t fired_cross;   /* cross slot fired in the last eval, -1 if none */
 } ALIGN(MAX_ALIGN) OsdiExtraInstData;
 
 typedef struct OsdiModelData {

@@ -73,6 +73,18 @@ OsdiSimParas get_simparams(const CKTcircuit *ckt) {
   return sim_params_;
 }
 
+static double osdi_cross_time(double t0, double v0, double t1, double v1,
+                              double t2, double v2);
+
+/* Sign flip of a cross expression from the last accepted value in the requested direction. */
+static bool osdi_cross_flipped(int32_t direction, double prev_val, double curr_val) {
+  if (direction > 0)
+    return prev_val < 0.0 && curr_val >= 0.0;
+  if (direction < 0)
+    return prev_val > 0.0 && curr_val <= 0.0;
+  return prev_val * curr_val < 0.0;
+}
+
 /* OpenVA OSDI (S3b) — per-instance event-state preparation BEFORE
  * descr->eval is called.  Lazy-allocate cross_expr / pending_events
  * buffers (sized from the descriptor), wire them onto the per-eval
@@ -97,6 +109,7 @@ static void osdi_event_prepare(OsdiExtraInstData *extra,
     }
     extra->prev_eval_time = -1.0;
     extra->prev2_eval_time = -1.0;
+    extra->fired_cross = -1;
   }
   if (descr->num_event_slots > 0 && extra->pending_events_arr == NULL) {
     extra->pending_events_arr =
@@ -139,30 +152,44 @@ static void osdi_event_prepare(OsdiExtraInstData *extra,
   sim_info_local->delay_state = (void *)extra;
   sim_info_local->delay_read = osdi_delay_read;
 
-  /* Is this eval at or PAST the front-of-queue scheduled event
-   * time?  S3c plan-B firing semantics: cross events are scheduled
-   * at a linear-interpolated t_event that almost always lands
-   * BETWEEN two simulator steps — there's no way to make the
-   * stepper land exactly on t_event without back-stepping (which
-   * dctran's /8 rejection path makes impractical).  Instead we
-   * fire on the first eval at or past t_event and report the
-   * true t_event to the model via scheduled_event_time so the
-   * lowering can latch the sample-exact value, not the post-fire
-   * abstime. */
+  /* A new timepoint attempt discards requests and iterates left by a rejected one. */
+  if (!extra->attempt_seen || sim_info_local->abstime != extra->attempt_time) {
+    extra->attempt_seen = true;
+    extra->attempt_time = sim_info_local->abstime;
+    extra->iter_valid = false;
+    for (uint32_t i = 0; i < descr->num_event_slots; i++) {
+      extra->pending_events_arr[i].at_time = 0.0;
+      extra->pending_events_arr[i].event_id = 0;
+      extra->pending_events_arr[i].kind = 0;
+    }
+  }
+
+  /* An event stays active on every Newton iterate of its timepoint; OSDIaccept retires it. */
   sim_info_local->at_scheduled_event = 0;
   sim_info_local->fired_event_id = 0;
   sim_info_local->scheduled_event_time = 0.0;
-  if (extra->scheduled_count > 0) {
-    double t_event = extra->scheduled_events[0].at_time;
-    if (sim_info_local->abstime >= t_event - 1.0e-12) {
-      sim_info_local->at_scheduled_event = 1;
-      sim_info_local->fired_event_id = extra->scheduled_events[0].event_id;
-      sim_info_local->scheduled_event_time = t_event;
-      /* Pop the consumed event. */
-      for (uint32_t i = 1; i < extra->scheduled_count; i++) {
-        extra->scheduled_events[i - 1] = extra->scheduled_events[i];
+  extra->fired_queue = false;
+  extra->fired_cross = -1;
+  if (extra->scheduled_count > 0 &&
+      sim_info_local->abstime >= extra->scheduled_events[0].at_time - 1.0e-12) {
+    sim_info_local->at_scheduled_event = 1;
+    sim_info_local->fired_event_id = extra->scheduled_events[0].event_id;
+    sim_info_local->scheduled_event_time = extra->scheduled_events[0].at_time;
+    extra->fired_queue = true;
+  } else if ((sim_info_local->flags & ANALYSIS_TRAN) && extra->cross_init &&
+             extra->iter_valid) {
+    for (uint32_t i = 0; i < descr->num_cross_exprs; i++) {
+      double prev_val = extra->prev_cross_expr_arr[i];
+      double curr_val = extra->cross_expr_arr[i];
+      if (osdi_cross_flipped(descr->cross_expr_metadata[i].direction, prev_val, curr_val)) {
+        sim_info_local->at_scheduled_event = 1;
+        sim_info_local->fired_event_id = descr->cross_expr_metadata[i].event_id;
+        sim_info_local->scheduled_event_time = osdi_cross_time(
+            extra->prev2_eval_time, extra->prev2_cross_expr_arr[i],
+            extra->prev_eval_time, prev_val, sim_info_local->abstime, curr_val);
+        extra->fired_cross = (int32_t)i;
+        break;
       }
-      extra->scheduled_count--;
     }
   }
 }
@@ -217,101 +244,56 @@ static double osdi_cross_time(double t0, double v0,
   return (denom > 0.0) ? t1 + span * (fabs(v1) / denom) : t2;
 }
 
-/* OpenVA OSDI — post-eval processing.
- *
- * S3b: drain model-written pending_events into the sorted
- *      scheduled_events queue.
- * S3c (plan B): detect cross_expr sign flips and schedule the
- *      cross event at a linear-interpolated crossing time.  The
- *      original idea — back-step the simulator and bisect — runs
- *      into ngspice's reject path: dctran cuts CKTdelta by 8 per
- *      rejection cumulatively and skips CKTtrunc between retries,
- *      so the bisection dt-clamp never gets to drive the next
- *      step toward the bracket midpoint.  Linear interpolation
- *      gives O(dt^2) accuracy for smooth signals — typically a
- *      ~1000× improvement over S3b's "post-flip step abstime"
- *      without touching the transient stepper.
- *
- * The interpolated t_event almost always falls between two
- * simulator steps.  Prepare() handles that mismatch by firing the
- * event on the first eval at or past t_event and exposing the
- * true t_event via sim_info_local->scheduled_event_time. */
-static void osdi_event_postprocess(OsdiExtraInstData *extra,
-                                   const OsdiDescriptor *descr,
-                                   const OsdiSimInfo *sim_info_local) {
-  /* 1. Drain pending events. */
-  if (descr->num_event_slots > 0 &&
-      (extra->eval_flags & EVAL_RET_FLAG_EVENT)) {
-    for (uint32_t i = 0; i < descr->num_event_slots; i++) {
-      OsdiEventRequest *req = &extra->pending_events_arr[i];
-      if (req->at_time > sim_info_local->abstime &&
-          extra->scheduled_count < descr->num_event_slots) {
-        /* Insert into scheduled_events keeping sorted order. */
-        uint32_t j = 0;
-        while (j < extra->scheduled_count &&
-               extra->scheduled_events[j].at_time < req->at_time) {
-          j++;
-        }
-        for (uint32_t k = extra->scheduled_count; k > j; k--) {
-          extra->scheduled_events[k] = extra->scheduled_events[k - 1];
-        }
-        extra->scheduled_events[j] = *req;
-        extra->scheduled_count++;
-      }
-      /* Zero the pending slot to indicate consumed. */
-      req->at_time = 0.0;
-      req->event_id = 0;
-      req->kind = 0;
+/* At an accepted timepoint: retire the fired event, queue timer requests, latch cross history. */
+static void osdi_event_accept(OsdiExtraInstData *extra, const OsdiDescriptor *descr,
+                              double t) {
+  if (extra->fired_queue && extra->scheduled_count > 0) {
+    for (uint32_t k = 1; k < extra->scheduled_count; k++)
+      extra->scheduled_events[k - 1] = extra->scheduled_events[k];
+    extra->scheduled_count--;
+  }
+  extra->fired_queue = false;
+
+  for (uint32_t i = 0; i < descr->num_event_slots && extra->pending_events_arr; i++) {
+    OsdiEventRequest *req = &extra->pending_events_arr[i];
+    if (req->at_time > t && extra->scheduled_count < descr->num_event_slots) {
+      uint32_t j = 0;
+      while (j < extra->scheduled_count && extra->scheduled_events[j].at_time < req->at_time)
+        j++;
+      for (uint32_t k = extra->scheduled_count; k > j; k--)
+        extra->scheduled_events[k] = extra->scheduled_events[k - 1];
+      extra->scheduled_events[j] = *req;
+      extra->scheduled_count++;
     }
+    req->at_time = 0.0;
+    req->event_id = 0;
+    req->kind = 0;
   }
 
-  /* 2. Detect cross sign flips + schedule at linear-interp time. */
-  if (descr->num_cross_exprs > 0 &&
-      (extra->eval_flags & EVAL_RET_FLAG_CROSS) &&
-      extra->cross_init && extra->prev_eval_time >= 0.0) {
-    double t_now = sim_info_local->abstime;
-    for (uint32_t i = 0; i < descr->num_cross_exprs; i++) {
-      const OsdiCrossExprMeta *meta = &descr->cross_expr_metadata[i];
-      double prev_val = extra->prev_cross_expr_arr[i];
-      double curr_val = extra->cross_expr_arr[i];
-      bool flipped = false;
-      if (meta->direction > 0 && prev_val < 0.0 && curr_val >= 0.0) {
-        flipped = true;
-      } else if (meta->direction < 0 &&
-                 prev_val > 0.0 && curr_val <= 0.0) {
-        flipped = true;
-      } else if (meta->direction == 0 && prev_val * curr_val < 0.0) {
-        flipped = true;
-      }
-      if (flipped && extra->scheduled_count < descr->num_event_slots) {
-        /* Crossing time within [t_prev, t_now].  A 3-point quadratic fit
-         * through the second-prior sample (O(dt^3)) when available, else
-         * the 2-point linear fit (O(dt^2)).  See osdi_cross_time(). */
-        double t_cross = osdi_cross_time(
-            extra->prev2_eval_time, extra->prev2_cross_expr_arr[i],
-            extra->prev_eval_time, prev_val,
-            t_now, curr_val);
-        extra->scheduled_events[extra->scheduled_count].at_time = t_cross;
-        extra->scheduled_events[extra->scheduled_count].event_id =
-            meta->event_id;
-        extra->scheduled_events[extra->scheduled_count].kind =
-            OSDI_EVENT_KIND_CROSS;
-        extra->scheduled_count++;
-      }
+  if (descr->num_cross_exprs == 0 || !extra->cross_expr_arr)
+    return;
+  for (uint32_t i = 0; i < descr->num_cross_exprs; i++) {
+    const OsdiCrossExprMeta *meta = &descr->cross_expr_metadata[i];
+    double prev_val = extra->prev_cross_expr_arr[i];
+    double curr_val = extra->cross_expr_arr[i];
+    /* A crossing only the converged iterate saw fires on the next timepoint instead. */
+    if (extra->cross_init && extra->prev_eval_time >= 0.0 && (int32_t)i != extra->fired_cross &&
+        osdi_cross_flipped(meta->direction, prev_val, curr_val) &&
+        extra->scheduled_count < descr->num_event_slots) {
+      extra->scheduled_events[extra->scheduled_count].at_time = osdi_cross_time(
+          extra->prev2_eval_time, extra->prev2_cross_expr_arr[i],
+          extra->prev_eval_time, prev_val, t, curr_val);
+      extra->scheduled_events[extra->scheduled_count].event_id = meta->event_id;
+      extra->scheduled_events[extra->scheduled_count].kind = OSDI_EVENT_KIND_CROSS;
+      extra->scheduled_count++;
     }
+    extra->prev2_cross_expr_arr[i] = prev_val;
+    extra->prev_cross_expr_arr[i] = curr_val;
   }
-
-  /* 3. Latch current cross values + times, shifting the 2-deep history
-   *    (prev2 <- prev <- curr) so the next flip can fit a quadratic. */
-  if (descr->num_cross_exprs > 0) {
-    for (uint32_t i = 0; i < descr->num_cross_exprs; i++) {
-      extra->prev2_cross_expr_arr[i] = extra->prev_cross_expr_arr[i];
-      extra->prev_cross_expr_arr[i] = extra->cross_expr_arr[i];
-    }
-    extra->cross_init = true;
-    extra->prev2_eval_time = extra->prev_eval_time;
-    extra->prev_eval_time = sim_info_local->abstime;
-  }
+  extra->fired_cross = -1;
+  extra->cross_init = true;
+  extra->prev2_eval_time = extra->prev_eval_time;
+  extra->prev_eval_time = t;
 }
 
 static void eval(const OsdiDescriptor *descr, const GENinstance *gen_inst,
@@ -333,7 +315,8 @@ static void eval(const OsdiDescriptor *descr, const GENinstance *gen_inst,
   extra_inst_data->eval_flags =
       descr->eval(&handle, inst, model, &sim_info_local);
 
-  osdi_event_postprocess(extra_inst_data, descr, &sim_info_local);
+  if (descr->num_cross_exprs > 0)
+    extra_inst_data->iter_valid = true;
 }
 
 static void sanitize_residuals(CKTcircuit *ckt, void *inst,
@@ -673,7 +656,9 @@ int OSDIaccept(CKTcircuit *ckt, GENmodel *in_model) {
   uint32_t persistent_count = entry->persistent_state_count;
   /* Nothing per-instance to do if this model has neither delay rings nor
    * deferred-commit persistent state. */
-  if (num_delay_sites == 0 && persistent_count == 0) {
+  const OsdiDescriptor *descr = entry->descriptor;
+  bool has_events = descr->num_cross_exprs > 0 || descr->num_event_slots > 0;
+  if (num_delay_sites == 0 && persistent_count == 0 && !has_events) {
     return OK;
   }
   double t = ckt->CKTtime;
@@ -695,6 +680,9 @@ int OSDIaccept(CKTcircuit *ckt, GENmodel *in_model) {
           osdi_delay_push(extra, s, t, extra->delay_input_arr[s],
                           extra->delay_maxtd_arr[s]);
         }
+      }
+      if (has_events) {
+        osdi_event_accept(extra, descr, t);
       }
     }
   }
