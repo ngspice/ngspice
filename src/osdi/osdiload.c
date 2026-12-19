@@ -353,7 +353,7 @@ static void sanitize_residuals(CKTcircuit *ckt, void *inst,
 
 static void sanitize_jacobian(CKTcircuit *ckt, void *inst,
                               const OsdiDescriptor *descr,
-                              const char *name, double t) {
+                              const char *name, double t, double *jdelta) {
   double **jptr =
       (double **)(((char *)inst) + descr->jacobian_ptr_resist_offset);
   bool is_tran = (ckt->CKTmode & MODETRAN) != 0;
@@ -396,6 +396,7 @@ static void sanitize_jacobian(CKTcircuit *ckt, void *inst,
       if (!ckt->CKTosdiStepRejectOff)
         ckt->CKTosdiStepReject = 1;
     } else if (jptr[i] && fabs(*jptr[i]) > 1.0e6 && !(is_tran && has_react)) {
+      double uncapped = *jptr[i];
       /* Huge-finite Jacobian: cap so the N-R solve cannot produce absurd
          node updates.  CKTnoncon is incremented so the iteration loop
          knows the iterate hasn't truly settled.  CKThugeJThisIter is
@@ -404,6 +405,7 @@ static void sanitize_jacobian(CKTcircuit *ckt, void *inst,
          (see has_react note above) -- their magnitude is the physical
          ag0*dQ/dV companion, not a falsified linearization. */
       *jptr[i] = is_diag ? ((*jptr[i] > 0) ? 1.0e6 : -1.0e6) : 0.0;
+      jdelta[i] = *jptr[i] - uncapped;
       ckt->CKTnoncon++;
       ckt->CKThugeJThisIter++;
     }
@@ -426,6 +428,21 @@ static void sanitize_jacobian(CKTcircuit *ckt, void *inst,
   }
 }
 
+/* The model builds its SPICE RHS as J*x_old - F with its own Jacobian, so a capped matrix entry needs the matching RHS change. */
+static void match_rhs_to_capped_jacobian(CKTcircuit *ckt, void *inst,
+                                         const OsdiDescriptor *descr,
+                                         const double *jdelta) {
+  uint32_t *node_mapping =
+      (uint32_t *)(((char *)inst) + descr->node_mapping_offset);
+  for (uint32_t i = 0; i < descr->num_jacobian_entries; i++) {
+    if (jdelta[i] != 0.0) {
+      uint32_t row = node_mapping[descr->jacobian_entries[i].nodes.node_1];
+      uint32_t col = node_mapping[descr->jacobian_entries[i].nodes.node_2];
+      ckt->CKTrhs[row] += jdelta[i] * ckt->CKTrhsOld[col];
+    }
+  }
+}
+
 static void load(CKTcircuit *ckt, const GENinstance *gen_inst, void *model,
                  void *inst, OsdiExtraInstData *extra_inst_data, bool is_tran,
                  bool is_init_tran, const OsdiDescriptor *descr) {
@@ -435,6 +452,9 @@ static void load(CKTcircuit *ckt, const GENinstance *gen_inst, void *model,
   const char *name = gen_inst->GENname;
   double t = ckt->CKTtime;
   double dump;
+  uint32_t num_jac = descr->num_jacobian_entries ? descr->num_jacobian_entries : 1;
+  double jdelta[num_jac];
+  memset(jdelta, 0, sizeof(jdelta));
 
   if (is_tran) {
     /* zero NaN residuals before they propagate into the RHS */
@@ -445,11 +465,12 @@ static void load(CKTcircuit *ckt, const GENinstance *gen_inst, void *model,
     descr->load_jacobian_tran(inst, model, ckt->CKTag[0]);
 
     /* zero any NaN entries written into the sparse matrix */
-    sanitize_jacobian(ckt, inst, descr, name, t);
+    sanitize_jacobian(ckt, inst, descr, name, t, jdelta);
 
     /* load static rhs and dynamic linearized rhs (SUM Vb * dIa/dVb)*/
     descr->load_spice_rhs_tran(inst, model, ckt->CKTrhs, ckt->CKTrhsOld,
                                ckt->CKTag[0]);
+    match_rhs_to_capped_jacobian(ckt, inst, descr, jdelta);
 
     uint32_t *node_mapping =
         (uint32_t *)(((char *)inst) + descr->node_mapping_offset);
@@ -516,11 +537,12 @@ static void load(CKTcircuit *ckt, const GENinstance *gen_inst, void *model,
     descr->load_jacobian_resist(inst, model);
 
     /* zero any NaN entries written into the sparse matrix */
-    sanitize_jacobian(ckt, inst, descr, name, t);
+    sanitize_jacobian(ckt, inst, descr, name, t, jdelta);
 
     /* calculate spice RHS from internal currents and store into global RHS
      */
     descr->load_spice_rhs_dc(inst, model, ckt->CKTrhs, ckt->CKTrhsOld);
+    match_rhs_to_capped_jacobian(ckt, inst, descr, jdelta);
 
     /* Seed the reactive (charge) state from the transient operating point.
      *
@@ -699,20 +721,8 @@ extern int OSDIload(GENmodel *inModel, CKTcircuit *ckt) {
   bool is_tran = ckt->CKTmode & (MODETRAN);
   bool is_tran_op = ckt->CKTmode & (MODETRANOP);
   bool is_init_tran = ckt->CKTmode & MODEINITTRAN;
-  /* INIT_LIM gating: fire whenever the simulator is in any DC-OP
-   * initialization mode where PrevState may be stale (== 0).  Includes
-   * the literal first iter (MODEINITJCT), the floating-restart mode used
-   * by gmin and source stepping when normal Newton fails (MODEINITFLOAT),
-   * and the fixed-IC mode (MODEINITFIX).  All three lead the simulator
-   * to re-enter CKTload with PrevState still uninitialized, so the
-   * compiler-side $limit synthesis must bypass its per-iter Δv clamp
-   * (which would otherwise pin every V() to ±vlim of zero, derailing
-   * the OP-finding machinery).  Transient init modes (MODEINITTRAN /
-   * MODEINITPRED) are intentionally EXCLUDED — by the time transient
-   * starts the OP has converged and PrevState carries a valid value
-   * from there; the clamp is desired throughout transient. */
-  bool is_init_junc = ckt->CKTmode &
-                      (MODEINITJCT | MODEINITFLOAT | MODEINITFIX);
+  /* INIT_LIM only on the first DC iteration: MODEINITFLOAT is ngspice's normal Newton mode and MODEINITFIX lasts until nothing reports non-convergence, so either one pins $limit at its initial value. */
+  bool is_init_junc = ckt->CKTmode & MODEINITJCT;
 
   OsdiSimInfo sim_info = {
       .paras = get_simparams(ckt),
