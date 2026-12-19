@@ -1297,6 +1297,17 @@ com_alter_common(wordlist *wl, int do_model)
         return;
     }
 
+    /* reconstruct the command line for better error messages */
+    char* comm = NULL;
+    if (wl) {
+        char* recline = wl_flatten(wl);
+        if (do_model == 0)
+            comm = tprintf("alter %s", recline);
+        else
+            comm = tprintf("altermod %s", recline);
+        tfree(recline);
+    }
+
     /*
      * when the assignment operator '=' is embedded in a wl_word
      *  then split the word into several words
@@ -1344,15 +1355,17 @@ com_alter_common(wordlist *wl, int do_model)
                 if (eq(wlin->wl_word, "["))
                     break;
                 if (wlin->wl_prev == NULL) {
-                    fprintf(cp_err, "Error: '[' is missing.\n");
-                    fprintf(cp_err, "Cannot alter parameters.\n");
+                    fprintf(cp_err, "Error: '[' is missing in line \"%s\".\n", comm);
+                    fprintf(cp_err, "    Cannot alter parameters.\n");
+                    tfree(comm);
                     return;
                 }
             }
 
         if (wlen > maxelem) {
-            fprintf(cp_err, "Error: Only a single param - value pair supported.\n");
-            fprintf(cp_err, "Cannot alter parameters.\n");
+            fprintf(cp_err, "Error: Only a single param - value pair supported in line \"%s\".\n", comm);
+            fprintf(cp_err, "    Cannot alter parameters.\n");
+            tfree(comm);
             return;
         }
         /* add the '=' */
@@ -1365,8 +1378,9 @@ com_alter_common(wordlist *wl, int do_model)
     /* Everything is ready, parsing of the wordlist starts here. */
     eqword = wl_find("=", wl);
     if (!eqword || !eqword->wl_next) {
-        fprintf(cp_err, "Error: no assignment found.\n");
-        fprintf(cp_err, "Cannot alter parameters.\n");
+        fprintf(cp_err, "Error: no assignment found in line \"%s\".\n", comm);
+        fprintf(cp_err, "    Cannot alter parameters.\n");
+        tfree(comm);
         return;
     }
 
@@ -1383,11 +1397,7 @@ com_alter_common(wordlist *wl, int do_model)
         char *p = words->wl_word;
         if (param) {
             fprintf(cp_err, "Warning: excess parameter name \"%s\" ignored.\n", p);
-            char* line = wl_flatten(wl_head->wl_prev);
-            if (line) {
-                fprintf(cp_err, "    in line: %s\n", line);
-                tfree(line);
-            }
+            fprintf(cp_err, "    in line: %s\n", comm);
         } else if (dev) {
             param = words->wl_word;
         } else if (*p == '@' || *p == '#') {
@@ -1407,8 +1417,17 @@ com_alter_common(wordlist *wl, int do_model)
     }
 
     if (!dev) {
-        fprintf(cp_err, "Error: no model or device name provided.\n");
-        fprintf(cp_err, "Cannot alter parameters.\n");
+        fprintf(cp_err, "Error: no model or device name provided in line \"%s\".\n", comm);
+        fprintf(cp_err, "    Cannot alter parameters.\n");
+        tfree(comm);
+        return;
+    }
+
+    /* Check if device requiores instance parameters */
+    if (strchr("mqdjtz", dev[0]) && !param) {
+        fprintf(cp_err, "Error: no parameter for %s provided in line \"%s\".\n", dev, comm);
+        fprintf(cp_err, "    Cannot alter parameters.\n");
+        tfree(comm);
         return;
     }
 
@@ -1449,7 +1468,9 @@ com_alter_common(wordlist *wl, int do_model)
         }
 
         if (i < 1) {
-            fprintf(cp_err, "Error: cannot evaluate new parameter value.\n");
+            fprintf(cp_err, "Error: cannot evaluate new parameter value of line \"%s\".\n", comm);
+            fprintf(cp_err, "    Cannot alter parameters.\n");
+            tfree(comm);
             return;
         }
 
@@ -1457,8 +1478,10 @@ com_alter_common(wordlist *wl, int do_model)
                         SV_NOTYPE,
                         VF_REAL,
                         i, list);
-        if (!dv)
+        if (!dv) {
+            tfree(comm);
             return;
+        }
 
         /* Here I was, to change the inclusion in the circuit.
          * will have to revise that dv is right for its insertion.
@@ -1467,6 +1490,7 @@ com_alter_common(wordlist *wl, int do_model)
 
         tfree(rem_xsbuf);
         vec_free(dv);
+        tfree(comm);
         return;
     }
 
@@ -1475,7 +1499,8 @@ com_alter_common(wordlist *wl, int do_model)
         goto done;
 
     if (dv->v_length < 1) {
-        fprintf(cp_err, "Error: cannot evaluate new parameter value.\n");
+        fprintf(cp_err, "Error: cannot evaluate new parameter value of line \"%s\".\n", comm);
+        fprintf(cp_err, "    Cannot alter parameters.\n");
         goto done;
     }
 
@@ -1491,6 +1516,7 @@ com_alter_common(wordlist *wl, int do_model)
     if (names && !names->pn_value && dv)
         vec_free(dv);
     free_pnode(names); /* free also dv, if pnode names is simple value */
+    tfree(comm);
 }
 
 
