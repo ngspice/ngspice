@@ -9282,7 +9282,7 @@ static void inp_meas_current(struct card *deck)
 
                 new_tok = tprintf("v_%s", tok);
                 /* We have already added a line v_xyz to the deck */
-                if (!ciprefix(new_tok, card->nextcard->line)) {
+                if (!card->nextcard || !ciprefix(new_tok, card->nextcard->line)) {
                     /* add new line */
                     new_line = tprintf("%s %s %s_vmeas_%d 0",
                             new_tok, node1, node1, sn);
