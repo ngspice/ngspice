@@ -1523,6 +1523,8 @@ nupa_assignment(dico_t *dico, const char *s, char mode)
 
         error = nupa_define(dico, ds_get_buf(&tstr), mode /* was ' ' */ ,
                             dtype, rval, wval, sval);
+        sval = NULL;
+
         if (error)
             break;
 
