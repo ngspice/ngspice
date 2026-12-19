@@ -68,7 +68,7 @@ SPICEanalysis TFinfo  = {
     },
     sizeof(TFan),
     NODOMAIN,
-    0,
+    1,
     TFsetParm,
     TFaskQuest,
     NULL,
