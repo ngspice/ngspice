@@ -50,6 +50,7 @@ void inp_probe(struct card* deck)
     wordlist* probes = NULL, *probeparams = NULL, *wltmp, *allsaves = NULL;
     wordlist *next_wl = NULL;
     bool haveall = FALSE, havedifferential = FALSE, t = TRUE, havesave = FALSE;
+    NGHASHPTR userprobes;   /* hash table for user defined probes */
     NGHASHPTR instances;   /* instance hash table */
     int ee = 0; /* serial number for sources */
 
@@ -98,6 +99,10 @@ void inp_probe(struct card* deck)
     /* set a variable if .probe command is given */
     cp_vset("probe_is_given", CP_BOOL, &t);
 
+    /* Set up the hash table for user-defined probes (instance name is key, data
+       is the storage location of the card) to remove duplicates */
+    userprobes = nghash_init(100);
+
     /* Assemble all .probe parameters in a wordlist 'probeparams' */
     for (wltmp = probes; wltmp; wltmp = wltmp->wl_next) {
         char* nextnode;
@@ -131,7 +136,17 @@ void inp_probe(struct card* deck)
         }
 
         while (nextnode && (*nextnode != '\0')) {
-            probeparams = wl_cons(nextnode, probeparams);
+            void *found = nghash_find(userprobes, nextnode);
+            if (!found) {
+                int ipr = 1;
+
+                probeparams = wl_cons(nextnode, probeparams);
+                nghash_insert(userprobes, nextnode, &ipr);
+            }
+            else {
+                fprintf(stderr, "Warning: .probe %s is given more than once!\n", nextnode);
+            }
+
 
             if (ciprefix("vd(", nextnode)) {
                 havedifferential = TRUE;
