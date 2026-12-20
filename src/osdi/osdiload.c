@@ -759,6 +759,16 @@ extern int OSDIload(GENmodel *inModel, CKTcircuit *ckt) {
    * for every subsequent step. */
   if ((ckt->CKTmode & MODEINITTRAN) && ckt->CKTstates[1]) {
     sim_info.prev_state = ckt->CKTstates[1];
+  } else if (ckt->CKTnumStates > 0) {
+    /* A model reads the same probe at several places and each read stores its limited value, so PrevState gets a copy taken before this load and every read limits against the previous iterate. */
+    static double *prev_snapshot = NULL;
+    static int prev_snapshot_len = 0;
+    if (prev_snapshot_len < ckt->CKTnumStates) {
+      prev_snapshot = TREALLOC(double, prev_snapshot, ckt->CKTnumStates);
+      prev_snapshot_len = ckt->CKTnumStates;
+    }
+    memcpy(prev_snapshot, ckt->CKTstates[0], sizeof(double) * (size_t)ckt->CKTnumStates);
+    sim_info.prev_state = prev_snapshot;
   }
 
   sim_info.flags |= CALC_OP;
