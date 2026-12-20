@@ -735,9 +735,16 @@ doit(struct card *deck, wordlist *modnames) {
                                 continue;
                             }
                             else {
+                                /* drop the card.  It may be the first of
+                                   the subcircuit, with no card before it:
+                                   then the deck begins behind it. */
                                 struct card* tmpcard = su_deck->nextcard;
-                                line_free_x(prev->nextcard, FALSE);
-                                su_deck = prev->nextcard = tmpcard;
+                                line_free_x(su_deck, FALSE);
+                                if (prev)
+                                    prev->nextcard = tmpcard;
+                                else
+                                    new_deck = tmpcard;
+                                su_deck = tmpcard;
                             }
                         }
                         su_deck = new_deck;
