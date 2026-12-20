@@ -13,6 +13,9 @@
 #include "ngspice/smpdefs.h"   /* Enhancement-120: SMPfindElt to read the Jacobian */
 #include "ngspice/spmatrix.h"  /* Enhancement-120: spSetComplex (Sparse complex mode) */
 #include "ngspice/noisedef.h"  /* Enhancement-124: NOISEAN/Ndata + CKTnoise for pnoise */
+#ifdef KLU
+#include "ngspice/klu.h"       /* Sparse complex conversion-matrix solver for PAC/PNoise/PXF/PSP/HB */
+#endif
 #include "ngspice/sperror.h"
 #include "ngspice/fteext.h"
 #include "ngspice/cpextern.h"   /* Enhancement-193: cp_getvar for the `sqrnoise` flag */
@@ -264,6 +267,24 @@ struct pac_harm {
      * osc node is injected as a fallback. Bias-independent, so captured once. */
     double *B0r, *B0i;              /* [N] source AC RHS (0-based, node j -> row j+1) */
     int    has_src;                 /* 1 if any netlist source stamped an AC value */
+#ifdef KLU
+    int           klu_ready;        /* 1 once sparse CSC pattern + symbolic analysis ready */
+    int           klu_nnz;          /* structural nonzeros in conversion matrix */
+    int          *klu_Ap;           /* [Ntot + 1] CSC column pointers */
+    int          *klu_Ai;           /* [klu_nnz] CSC row indices */
+    double       *klu_Ax;           /* [2 * klu_nnz] interleaved complex values */
+    int          *klu_src_e;        /* [klu_nnz] base Jacobian entry index */
+    int          *klu_src_dm;       /* [klu_nnz] harmonic difference n - m */
+    int          *klu_src_n;        /* [klu_nnz] output sideband index n */
+    klu_symbolic *klu_Sym;
+    klu_numeric  *klu_Num;
+    klu_common    klu_Com;
+    int           klu_has_fact;     /* 1 if klu_Num holds current factorization */
+    double        klu_last_f0;
+    double        klu_last_fin;
+    int           klu_last_smallsig;
+    double       *klu_rhs;          /* [2 * Ntot] interleaved complex RHS buffer */
+#endif
 };
 
 /* Walk the retained operating point, sample every Jacobian nonzero's G(t), C(t)
@@ -399,9 +420,283 @@ pac_extract_harmonics(CKTcircuit *ckt, PSSan *job, int M, struct pac_harm *hd)
     return 0;
 }
 
+#ifdef KLU
+static void
+pac_klu_free(struct pac_harm *hd)
+{
+    if (hd->klu_Num) {
+        klu_z_free_numeric(&hd->klu_Num, &hd->klu_Com);
+        hd->klu_Num = NULL;
+    }
+    if (hd->klu_Sym) {
+        klu_free_symbolic(&hd->klu_Sym, &hd->klu_Com);
+        hd->klu_Sym = NULL;
+    }
+    FREE(hd->klu_Ap);
+    FREE(hd->klu_Ai);
+    FREE(hd->klu_Ax);
+    FREE(hd->klu_src_e);
+    FREE(hd->klu_src_dm);
+    FREE(hd->klu_src_n);
+    FREE(hd->klu_rhs);
+    hd->klu_ready = 0;
+    hd->klu_has_fact = 0;
+    hd->klu_nnz = 0;
+}
+
+/* Build the sparse CSC conversion-matrix pattern once (pruning off-diagonal
+ * harmonics that are numerically zero for linear/bias-invariant elements) and
+ * run KLU symbolic analysis for reuse across all sweep frequencies and both
+ * forward (PAC/PSP/HB) and adjoint transpose (PNoise/PXF) solves. */
+static int
+pac_klu_prepare(struct pac_harm *hd)
+{
+    int N = hd->N, M = hd->M, H = hd->H, nnz = hd->nnz, Ntot = hd->Ntot;
+    int B = 2 * M + 1;
+    unsigned char *active;
+    int *col_head, *col_next;
+    int e, h, mi, ni, c, col, klu_nnz, pos;
+
+    if (hd->klu_ready)
+        return 0;
+    if (N <= 0 || nnz <= 0 || Ntot <= 0)
+        return 1;
+
+    active = TMALLOC(unsigned char, (size_t)nnz * (size_t)(H + 1));
+    col_head = TMALLOC(int, N);
+    col_next = TMALLOC(int, nnz);
+    if (!active || !col_head || !col_next) {
+        FREE(active); FREE(col_head); FREE(col_next);
+        return 1;
+    }
+
+    for (c = 0; c < N; c++)
+        col_head[c] = -1;
+    for (e = nnz - 1; e >= 0; e--) {
+        int bc = hd->cc[e] - 1;
+        col_next[e] = col_head[bc];
+        col_head[bc] = e;
+    }
+
+    for (e = 0; e < nnz; e++) {
+        double gmax = 0.0, cmax = 0.0;
+        for (h = 0; h <= H; h++) {
+            size_t hi = (size_t)e * (size_t)(H + 1) + (size_t)h;
+            double gm = hypot(hd->Gmr[hi], hd->Gmi[hi]);
+            double cm = hypot(hd->Cmr[hi], hd->Cmi[hi]);
+            if (gm > gmax) gmax = gm;
+            if (cm > cmax) cmax = cm;
+        }
+        active[(size_t)e * (size_t)(H + 1)] = 1; /* always keep h=0 topology */
+        for (h = 1; h <= H; h++) {
+            size_t hi = (size_t)e * (size_t)(H + 1) + (size_t)h;
+            double gm = hypot(hd->Gmr[hi], hd->Gmi[hi]);
+            double cm = hypot(hd->Cmr[hi], hd->Cmi[hi]);
+            active[hi] = ((gmax > 0.0 && gm > 1.0e-13 * gmax) ||
+                          (cmax > 0.0 && cm > 1.0e-13 * cmax)) ? 1 : 0;
+        }
+    }
+
+    hd->klu_Ap = TMALLOC(int, Ntot + 1);
+    if (!hd->klu_Ap) {
+        FREE(active); FREE(col_head); FREE(col_next);
+        return 1;
+    }
+
+    klu_nnz = 0;
+    for (mi = 0; mi < B; mi++) {
+        int mm = mi - M;
+        for (c = 0; c < N; c++) {
+            col = mi * N + c;
+            hd->klu_Ap[col] = klu_nnz;
+            for (ni = 0; ni < B; ni++) {
+                int ah = abs((ni - M) - mm);
+                for (e = col_head[c]; e >= 0; e = col_next[e]) {
+                    if (active[(size_t)e * (size_t)(H + 1) + (size_t)ah])
+                        klu_nnz++;
+                }
+            }
+        }
+    }
+    hd->klu_Ap[Ntot] = klu_nnz;
+    hd->klu_nnz = klu_nnz;
+
+    hd->klu_Ai     = TMALLOC(int,    klu_nnz > 0 ? klu_nnz : 1);
+    hd->klu_Ax     = TMALLOC(double, klu_nnz > 0 ? 2 * (size_t)klu_nnz : 2);
+    hd->klu_src_e  = TMALLOC(int,    klu_nnz > 0 ? klu_nnz : 1);
+    hd->klu_src_dm = TMALLOC(int,    klu_nnz > 0 ? klu_nnz : 1);
+    hd->klu_src_n  = TMALLOC(int,    klu_nnz > 0 ? klu_nnz : 1);
+    hd->klu_rhs    = TMALLOC(double, 2 * (size_t)Ntot);
+    if (!hd->klu_Ai || !hd->klu_Ax || !hd->klu_src_e ||
+        !hd->klu_src_dm || !hd->klu_src_n || !hd->klu_rhs) {
+        FREE(active); FREE(col_head); FREE(col_next);
+        pac_klu_free(hd);
+        return 1;
+    }
+
+    pos = 0;
+    for (mi = 0; mi < B; mi++) {
+        int mm = mi - M;
+        for (c = 0; c < N; c++) {
+            for (ni = 0; ni < B; ni++) {
+                int n = ni - M;
+                int dm = n - mm;
+                int ah = abs(dm);
+                for (e = col_head[c]; e >= 0; e = col_next[e]) {
+                    if (active[(size_t)e * (size_t)(H + 1) + (size_t)ah]) {
+                        hd->klu_Ai[pos]     = ni * N + (hd->rr[e] - 1);
+                        hd->klu_src_e[pos]  = e;
+                        hd->klu_src_dm[pos] = dm;
+                        hd->klu_src_n[pos]  = n;
+                        pos++;
+                    }
+                }
+            }
+        }
+    }
+
+    FREE(active); FREE(col_head); FREE(col_next);
+
+    klu_defaults(&hd->klu_Com);
+    hd->klu_Sym = klu_analyze(Ntot, hd->klu_Ap, hd->klu_Ai, &hd->klu_Com);
+    if (!hd->klu_Sym || hd->klu_Com.status < KLU_OK) {
+        pac_klu_free(hd);
+        return 1;
+    }
+    hd->klu_ready = 1;
+    hd->klu_has_fact = 0;
+    return 0;
+}
+
+static int
+pac_klu_factor(struct pac_harm *hd, double f0, double f_in, int smallsig)
+{
+    int H = hd->H, p;
+
+    if (!hd->klu_ready && pac_klu_prepare(hd) != 0)
+        return 1;
+
+    if (hd->klu_has_fact &&
+        hd->klu_last_f0 == f0 &&
+        hd->klu_last_fin == f_in &&
+        hd->klu_last_smallsig == smallsig)
+        return 0;
+
+    for (p = 0; p < hd->klu_nnz; p++) {
+        int e = hd->klu_src_e[p];
+        int dm = hd->klu_src_dm[p];
+        int n = hd->klu_src_n[p];
+        int mm = n - dm;
+        double omega = 2.0 * M_PI * (f_in + (double)(smallsig ? n : mm) * f0);
+        size_t hi = (size_t)e * (size_t)(H + 1) + (size_t)abs(dm);
+        double gr = hd->Gmr[hi], gi = hd->Gmi[hi];
+        double cr = hd->Cmr[hi], ci = hd->Cmi[hi];
+        if (dm < 0) { gi = -gi; ci = -ci; }
+        hd->klu_Ax[2 * (size_t)p]     = gr - omega * ci;
+        hd->klu_Ax[2 * (size_t)p + 1] = gi + omega * cr;
+    }
+
+    if (hd->klu_Num) {
+        klu_z_free_numeric(&hd->klu_Num, &hd->klu_Com);
+        hd->klu_Num = NULL;
+        hd->klu_has_fact = 0;
+    }
+
+    hd->klu_Num = klu_z_factor(hd->klu_Ap, hd->klu_Ai, hd->klu_Ax,
+                               hd->klu_Sym, &hd->klu_Com);
+    if (!hd->klu_Num || hd->klu_Com.status < KLU_OK) {
+        if (hd->klu_Num) {
+            klu_z_free_numeric(&hd->klu_Num, &hd->klu_Com);
+            hd->klu_Num = NULL;
+        }
+        return 1;
+    }
+
+    hd->klu_has_fact = 1;
+    hd->klu_last_f0 = f0;
+    hd->klu_last_fin = f_in;
+    hd->klu_last_smallsig = smallsig;
+    return 0;
+}
+
+static int
+pac_klu_solve(struct pac_harm *hd, double f0, double f_in, int smallsig,
+              int transpose, double *br, double *bi)
+{
+    int Ntot = hd->Ntot, j, ok;
+
+    if (pac_klu_factor(hd, f0, f_in, smallsig) != 0)
+        return 1;
+
+    for (j = 0; j < Ntot; j++) {
+        hd->klu_rhs[2 * (size_t)j]     = br[j];
+        hd->klu_rhs[2 * (size_t)j + 1] = bi[j];
+    }
+
+    if (transpose)
+        ok = klu_z_tsolve(hd->klu_Sym, hd->klu_Num, Ntot, 1,
+                          hd->klu_rhs, 0 /* non-conjugate H^T */, &hd->klu_Com);
+    else
+        ok = klu_z_solve(hd->klu_Sym, hd->klu_Num, Ntot, 1,
+                         hd->klu_rhs, &hd->klu_Com);
+
+    if (!ok || hd->klu_Com.status < KLU_OK)
+        return 1;
+
+    for (j = 0; j < Ntot; j++) {
+        br[j] = hd->klu_rhs[2 * (size_t)j];
+        bi[j] = hd->klu_rhs[2 * (size_t)j + 1];
+    }
+    return 0;
+}
+#endif
+
+/* Sparse reactive current I_C = (j*omega_m*C_{n-m}) * V_m without dense matrix */
+static void
+pac_reactive_matvec(const struct pac_harm *hd, double f0,
+                    const double *Vr, const double *Vi,
+                    double *Kr, double *Ki)
+{
+    int N = hd->N, M = hd->M, H = hd->H, nnz = hd->nnz, Ntot = hd->Ntot;
+    int ni, mi, e;
+
+    memset(Kr, 0, (size_t)Ntot * sizeof(double));
+    memset(Ki, 0, (size_t)Ntot * sizeof(double));
+    for (ni = 0; ni <= 2 * M; ni++) {
+        int n = ni - M;
+        for (mi = 0; mi <= 2 * M; mi++) {
+            int mm = mi - M;
+            int dm = n - mm;
+            double omega = 2.0 * M_PI * (double)mm * f0;
+            if (omega == 0.0)
+                continue;
+            for (e = 0; e < nnz; e++) {
+                size_t hi = (size_t)e * (size_t)(H + 1) + (size_t)abs(dm);
+                double cr = hd->Cmr[hi], ci = hd->Cmi[hi];
+                if (cr == 0.0 && ci == 0.0)
+                    continue;
+                if (dm < 0)
+                    ci = -ci;
+                {
+                    double ar = -omega * ci;
+                    double ai =  omega * cr;
+                    size_t row = (size_t)ni * (size_t)N + (size_t)(hd->rr[e] - 1);
+                    size_t col = (size_t)mi * (size_t)N + (size_t)(hd->cc[e] - 1);
+                    double vr = Vr[col], vi = Vi[col];
+                    Kr[row] += ar * vr - ai * vi;
+                    Ki[row] += ar * vi + ai * vr;
+                }
+            }
+        }
+    }
+}
+
 static void
 pac_free_harmonics(struct pac_harm *hd)
 {
+#ifdef KLU
+    pac_klu_free(hd);
+#endif
     FREE(hd->rr);  FREE(hd->cc);
     FREE(hd->Gmr); FREE(hd->Gmi); FREE(hd->Cmr); FREE(hd->Cmi);
     FREE(hd->B0r); FREE(hd->B0i);
@@ -475,11 +770,6 @@ pac_solve_at(struct pac_harm *hd, double f0, double f_in, int inode, int use_src
              double *Xr, double *Xi)
 {
     int    N = hd->N, M = hd->M, Ntot = hd->Ntot, rc, j;
-    double *Ar, *Ai;
-
-    Ar = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-    Ai = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-    pac_build_matrix(hd, f0, f_in, Ar, Ai, 1);
 
     /* stimulus in the 0-th sideband: netlist AC source RHS, or a unit current */
     memset(Xr, 0, (size_t)Ntot * sizeof(double));
@@ -492,8 +782,18 @@ pac_solve_at(struct pac_harm *hd, double f0, double f_in, int inode, int use_src
     } else {
         Xr[(size_t)M * (size_t)N + (size_t)(inode - 1)] = 1.0;
     }
-    rc = pss_csolve(Ntot, Ar, Ai, Xr, Xi);
-    FREE(Ar); FREE(Ai);
+
+#ifdef KLU
+    rc = pac_klu_solve(hd, f0, f_in, 1, 0, Xr, Xi);
+#else
+    {
+        double *Ar = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
+        double *Ai = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
+        pac_build_matrix(hd, f0, f_in, Ar, Ai, 1);
+        rc = pss_csolve(Ntot, Ar, Ai, Xr, Xi);
+        FREE(Ar); FREE(Ai);
+    }
+#endif
     return rc;
 }
 
@@ -509,37 +809,47 @@ psp_solve_port(struct pac_harm *hd, double f0, double f_in, int branch,
                double *Xr, double *Xi)
 {
     int    N = hd->N, M = hd->M, Ntot = hd->Ntot, rc;
-    double *Ar, *Ai;
-
-    Ar = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-    Ai = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-    pac_build_matrix(hd, f0, f_in, Ar, Ai, 1);
 
     memset(Xr, 0, (size_t)Ntot * sizeof(double));
     memset(Xi, 0, (size_t)Ntot * sizeof(double));
     Xr[(size_t)M * (size_t)N + (size_t)(branch - 1)] = 1.0;
-    rc = pss_csolve(Ntot, Ar, Ai, Xr, Xi);
-    FREE(Ar); FREE(Ai);
+
+#ifdef KLU
+    rc = pac_klu_solve(hd, f0, f_in, 1, 0, Xr, Xi);
+#else
+    {
+        double *Ar = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
+        double *Ai = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
+        pac_build_matrix(hd, f0, f_in, Ar, Ai, 1);
+        rc = pss_csolve(Ntot, Ar, Ai, Xr, Xi);
+        FREE(Ar); FREE(Ai);
+    }
+#endif
     return rc;
 }
 #endif
 
 /* pick sideband count M from the requested harmonics; conversion matrix is
- * (2M+1)*N, so cap M so the dense solve stays small. Returns 0 if unusable. */
+ * (2M+1)*N. Under KLU sparse solve handles large circuits up to 16384 unknowns;
+ * without KLU keep the dense-solve guard of 400. Returns 0 if unusable. */
 static int
 pac_choose_M(CKTcircuit *ckt, PSSan *job)
 {
     int K = ckt->CKTharms, N = job->PSSopMsize, M;
+#ifdef KLU
+    int max_dim = 16384;
+#else
+    int max_dim = 400;
+#endif
     /* Enhancement-176: honor the requested harmonic count (the old hard cap of
      * 3 sidebands silently truncated the conversion basis -- the +-2 sidebands
-     * carried ~10% error with no way to buy accuracy). The dense-solve guard
-     * below still bounds the matrix size. */
+     * carried ~10% error with no way to buy accuracy). */
     M = K - 1;
     if (M < 1)
         return 0;
-    while (M > 1 && (2*M + 1) * N > 400)     /* dense-solve guard */
+    while (M > 1 && (2*M + 1) * N > max_dim)
         M--;
-    if ((2*M + 1) * N > 400)
+    if ((2*M + 1) * N > max_dim)
         return 0;
     return M;
 }
@@ -709,48 +1019,50 @@ static int
 pac_solve_adjoint(struct pac_harm *hd, double f0, double f_in, int outNode,
                   double *Psr, double *Psi)
 {
-    int    N = hd->N, M = hd->M, H = hd->H, nnz = hd->nnz, Ntot = hd->Ntot;
-    int    ni, mi, n, mm, e, rc;
-    double *Ar, *Ai;
-
-    Ar = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-    Ai = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-    memset(Ar, 0, (size_t)Ntot * (size_t)Ntot * sizeof(double));
-    memset(Ai, 0, (size_t)Ntot * (size_t)Ntot * sizeof(double));
-    for (ni = 0; ni <= 2*M; ni++) {
-        n = ni - M;
-        for (mi = 0; mi <= 2*M; mi++) {
-            int dm;
-            double omega;
-            mm = mi - M;
-            dm = n - mm;
-            /* small-signal reactive multiplier: ROW (output) sideband frequency
-             * (see pac_build_matrix) -- the transpose below swaps storage, not
-             * the roles of n and m in the operator being transposed. */
-            omega = 2.0 * M_PI * (f_in + (double)n * f0);
-            for (e = 0; e < nnz; e++) {
-                double gr, gi, cr, ci;
-                size_t hi = (size_t)e * (size_t)(H + 1) + (size_t)abs(dm);
-                gr = hd->Gmr[hi]; gi = hd->Gmi[hi];
-                cr = hd->Cmr[hi]; ci = hd->Cmi[hi];
-                if (dm < 0) { gi = -gi; ci = -ci; }
-                {
-                    double er = gr - omega * ci;
-                    double ei = gi + omega * cr;
-                    size_t row = (size_t)ni * (size_t)N + (size_t)(hd->rr[e] - 1);
-                    size_t col = (size_t)mi * (size_t)N + (size_t)(hd->cc[e] - 1);
-                    Ar[col * (size_t)Ntot + row] += er;   /* transpose: [col][row] */
-                    Ai[col * (size_t)Ntot + row] += ei;
-                }
-            }
-        }
-    }
+    int    N = hd->N, M = hd->M, Ntot = hd->Ntot, rc;
 
     memset(Psr, 0, (size_t)Ntot * sizeof(double));
     memset(Psi, 0, (size_t)Ntot * sizeof(double));
     Psr[(size_t)M * (size_t)N + (size_t)(outNode - 1)] = 1.0;
-    rc = pss_csolve(Ntot, Ar, Ai, Psr, Psi);
-    FREE(Ar); FREE(Ai);
+
+#ifdef KLU
+    rc = pac_klu_solve(hd, f0, f_in, 1, 1 /* transpose H^T */, Psr, Psi);
+#else
+    {
+        int H = hd->H, nnz = hd->nnz, ni, mi, n, mm, e;
+        double *Ar = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
+        double *Ai = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
+        memset(Ar, 0, (size_t)Ntot * (size_t)Ntot * sizeof(double));
+        memset(Ai, 0, (size_t)Ntot * (size_t)Ntot * sizeof(double));
+        for (ni = 0; ni <= 2*M; ni++) {
+            n = ni - M;
+            for (mi = 0; mi <= 2*M; mi++) {
+                int dm;
+                double omega;
+                mm = mi - M;
+                dm = n - mm;
+                omega = 2.0 * M_PI * (f_in + (double)n * f0);
+                for (e = 0; e < nnz; e++) {
+                    double gr, gi, cr, ci;
+                    size_t hi = (size_t)e * (size_t)(H + 1) + (size_t)abs(dm);
+                    gr = hd->Gmr[hi]; gi = hd->Gmi[hi];
+                    cr = hd->Cmr[hi]; ci = hd->Cmi[hi];
+                    if (dm < 0) { gi = -gi; ci = -ci; }
+                    {
+                        double er = gr - omega * ci;
+                        double ei = gi + omega * cr;
+                        size_t row = (size_t)ni * (size_t)N + (size_t)(hd->rr[e] - 1);
+                        size_t col = (size_t)mi * (size_t)N + (size_t)(hd->cc[e] - 1);
+                        Ar[col * (size_t)Ntot + row] += er;
+                        Ai[col * (size_t)Ntot + row] += ei;
+                    }
+                }
+            }
+        }
+        rc = pss_csolve(Ntot, Ar, Ai, Psr, Psi);
+        FREE(Ar); FREE(Ai);
+    }
+#endif
     return rc;
 }
 
@@ -1717,10 +2029,17 @@ HBanalyze(CKTcircuit *ckt, double f0, int K, int Pin, int maxiter, double tol, i
     struct pac_harm hd;
 
     if (N <= 0 || K < 1) { fprintf(stderr, "HB: bad size.\n"); return E_PARMVAL; }
+#ifdef KLU
+    if ((2 * K + 1) * N > 16384) {
+        fprintf(stderr, "HB: system %dx%d too large (max 16384).\n", Ntot, Ntot);
+        return E_PARMVAL;
+    }
+#else
     if ((2 * K + 1) * N > 900) {
         fprintf(stderr, "HB: system %dx%d too large for the dense solver.\n", Ntot, Ntot);
         return E_PARMVAL;
     }
+#endif
 
 #ifdef HAS_PROGREP
     SetAnalyse("HB", 0);
@@ -1731,7 +2050,11 @@ HBanalyze(CKTcircuit *ckt, double f0, int K, int Pin, int maxiter, double tol, i
     Isr = TMALLOC(double, Ntot); Isi = TMALLOC(double, Ntot);
     Fr = TMALLOC(double, Ntot); Fi = TMALLOC(double, Ntot);
     Kr = TMALLOC(double, Ntot); Ki = TMALLOC(double, Ntot);
+#ifdef KLU
+    Jr = NULL; Ji = NULL;
+#else
     Jr = TMALLOC(double, (size_t)Ntot * (size_t)Ntot); Ji = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
+#endif
     vsamp = TMALLOC(double, (size_t)N * (size_t)P);
 
     /* --- source spectrum Is_k: load at v=0, sources evaluated at t_s --- */
@@ -1805,42 +2128,8 @@ HBanalyze(CKTcircuit *ckt, double f0, int K, int Pin, int maxiter, double tol, i
                 rc = E_PARMVAL; hard_err = 1; break;
             }
 
-            /* full Jacobian J = G + jwC conversion matrix */
-            pac_build_matrix(&hd, f0, 0.0, Jr, Ji, 0);
-
-            /* reactive current I_C = (J - Jg)*V where Jg is the resistive
-             * (G-only) conversion matrix -- i.e. the jwC part of J on V. */
-            {
-                struct pac_harm hg = hd;
-                double *Jgr = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-                double *Jgi = TMALLOC(double, (size_t)Ntot * (size_t)Ntot);
-                hg.Cmr = TMALLOC(double, (size_t)hd.nnz * (size_t)(hd.H + 1));  /* zero C -> resistive only */
-                hg.Cmi = TMALLOC(double, (size_t)hd.nnz * (size_t)(hd.H + 1));
-                pac_build_matrix(&hg, f0, 0.0, Jgr, Jgi, 0);
-                FREE(hg.Cmr); FREE(hg.Cmi);
-                for (i = 0; i < Ntot; i++) {
-                    double cr = 0, ci = 0;
-                    for (k = 0; k < Ntot; k++) {
-                        double ar = Jr[(size_t)i * (size_t)Ntot + (size_t)k] - Jgr[(size_t)i * (size_t)Ntot + (size_t)k];
-                        double ai = Ji[(size_t)i * (size_t)Ntot + (size_t)k] - Jgi[(size_t)i * (size_t)Ntot + (size_t)k];
-                        cr += ar * Vr[k] - ai * Vi[k];
-                        ci += ar * Vi[k] + ai * Vr[k];
-                    }
-                    Kr[i] = cr; Ki[i] = ci;     /* Kr/Ki = reactive current I_C */
-                }
-                FREE(Jgr); FREE(Jgi);
-            }
-            /* Enhancement-902: the Newton matrix is the residual's own
-             * derivative. I_C = C(v(t))*vdot (the column form above) varies
-             * as d/dt[C dv] = C*dvdot + Cdot*dv, whose n-th harmonic is
-             * j*w_n*C_{n-m} -- the ROW-frequency matrix (C_ij = dq_i/dv_j is
-             * symmetric in its derivatives). The column form left out
-             * Cdot*dv: with a diffusion capacitance swinging through
-             * saturation, Newton fell to linear convergence (|F| x0.84 per
-             * iteration), every level ran out of iterations, and the source
-             * stepping halved itself to a stall at |F| = 1e-10. */
-            pac_build_matrix(&hd, f0, 0.0, Jr, Ji, 1);
-            pac_free_harmonics(&hd);            /* hd not needed past this point */
+            /* reactive current I_C = (j*omega_m*C_{n-m})*V_m (sparse, zero dense alloc) */
+            pac_reactive_matvec(&hd, f0, Vr, Vi, Kr, Ki);
 
             /* residual F = I_R + I_C - lambda*Is */
             for (i = 0; i < Ntot; i++) {
@@ -1869,13 +2158,25 @@ HBanalyze(CKTcircuit *ckt, double f0, int K, int Pin, int maxiter, double tol, i
             if (verbose)
                 fprintf(stderr, "HB  lambda=%.4f  iter %2d: |F| = %.6e\n", target, iter, fnorm);
 
-            if (isnan(fnorm) || fnorm > 1e300)
+            if (isnan(fnorm) || fnorm > 1e300) {
+                pac_free_harmonics(&hd);
                 break;                          /* diverged -> level fails */
+            }
 
-            /* Newton step: J * dV = -F */
+            /* Newton step: J * dV = -F (Enhancement-902: exact row-frequency Jacobian) */
             for (i = 0; i < Ntot; i++) { Fr[i] = -Fr[i]; Fi[i] = -Fi[i]; }
-            if (pss_csolve(Ntot, Jr, Ji, Fr, Fi))   /* singular -> level fails */
-                break;
+            {
+                int s_rc;
+#ifdef KLU
+                s_rc = pac_klu_solve(&hd, f0, 0.0, 1, 0, Fr, Fi);
+#else
+                pac_build_matrix(&hd, f0, 0.0, Jr, Ji, 1);
+                s_rc = pss_csolve(Ntot, Jr, Ji, Fr, Fi);
+#endif
+                pac_free_harmonics(&hd);
+                if (s_rc)                       /* singular -> level fails */
+                    break;
+            }
             for (i = 0; i < Ntot; i++) { Vr[i] += Fr[i]; Vi[i] += Fi[i]; }
             hb_conj_symmetrize(Vr, Vi, N, 2 * K + 1);   /* Enhancement-903 */
 
