@@ -100,7 +100,7 @@ void inp_probe(struct card* deck)
     cp_vset("probe_is_given", CP_BOOL, &t);
 
     /* Set up the hash table for user-defined probes (instance name is key, data
-       is the storage location of the card) to remove duplicates */
+       is a simple 1) to remove duplicates */
     userprobes = nghash_init(100);
 
     /* Assemble all .probe parameters in a wordlist 'probeparams' */
@@ -965,6 +965,7 @@ void inp_probe(struct card* deck)
     if (probeparams) {
         wl_free(probeparams);
     }
+    nghash_free(userprobes, NULL, NULL);
     nghash_free(instances, NULL, NULL);
 }
 
