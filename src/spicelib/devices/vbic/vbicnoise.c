@@ -11,6 +11,7 @@ Spice3 Implementation: 2003 Dietmar Warning DAnalyse GmbH
 #include "ngspice/iferrmsg.h"
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
+#include "ngspice/trannoise_dev.h"
 
 /*
  * VBICnoise (mode, operation, firstModel, ckt, data, OnDens)
@@ -152,25 +153,42 @@ VBICnoise (int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt, Ndata *
                                  *(ckt->CKTstate0 + inst->VBICiccp));
 
 
-                    NevalSrc(&noizDens[VBICFLBENOIZ], NULL, ckt,
-                                 N_GAIN,inst->VBICbaseBINode, inst->VBICemitEINode,
-                                 (double)0.0);
-                    noizDens[VBICFLBENOIZ] *= inst->VBICm * model->VBICfNcoef * 
-                                 exp(model->VBICfNexpA *
-                                 log(MAX(fabs(*(ckt->CKTstate0 + inst->VBICibe)/inst->VBICm),N_MINLOG))) /
-                                 pow(data->freq, model->VBICfNexpB);
-                    lnNdens[VBICFLBENOIZ] = 
-                                 log(MAX(noizDens[VBICFLBENOIZ],N_MINLOG));
+                    if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
+                        double psd_be = inst->VBICm * model->VBICfNcoef *
+                            exp(model->VBICfNexpA *
+                            log(MAX(fabs(*(ckt->CKTstate0 + inst->VBICibe)/inst->VBICm), N_MINLOG)));
+                        double psd_bep = inst->VBICm * model->VBICfNcoef *
+                            exp(model->VBICfNexpA *
+                            log(MAX(fabs(*(ckt->CKTstate0 + inst->VBICibep)/inst->VBICm), N_MINLOG)));
+                        trannoise_record_flicker(ckt, trannoise_hash_key(inst->VBICname, 1U),
+                            inst->VBICbaseBINode, inst->VBICemitEINode, psd_be, model->VBICfNexpB);
+                        trannoise_record_flicker(ckt, trannoise_hash_key(inst->VBICname, 2U),
+                            inst->VBICbaseBXNode, inst->VBICbaseBPNode, psd_bep, model->VBICfNexpB);
+                        noizDens[VBICFLBENOIZ] = 0.0;
+                        noizDens[VBICFLBEPNOIZ] = 0.0;
+                        lnNdens[VBICFLBENOIZ] = log(N_MINLOG);
+                        lnNdens[VBICFLBEPNOIZ] = log(N_MINLOG);
+                    } else {
+                        NevalSrc(&noizDens[VBICFLBENOIZ], NULL, ckt,
+                                     N_GAIN,inst->VBICbaseBINode, inst->VBICemitEINode,
+                                     (double)0.0);
+                        noizDens[VBICFLBENOIZ] *= inst->VBICm * model->VBICfNcoef *
+                                     exp(model->VBICfNexpA *
+                                     log(MAX(fabs(*(ckt->CKTstate0 + inst->VBICibe)/inst->VBICm),N_MINLOG))) /
+                                     pow(data->freq, model->VBICfNexpB);
+                        lnNdens[VBICFLBENOIZ] =
+                                     log(MAX(noizDens[VBICFLBENOIZ],N_MINLOG));
 
-                    NevalSrc(&noizDens[VBICFLBEPNOIZ], NULL, ckt,
-                                 N_GAIN,inst->VBICbaseBXNode, inst->VBICbaseBPNode,
-                                 (double)0.0);
-                    noizDens[VBICFLBEPNOIZ] *= inst->VBICm * model->VBICfNcoef * 
-                                 exp(model->VBICfNexpA *
-                                 log(MAX(fabs(*(ckt->CKTstate0 + inst->VBICibep)/inst->VBICm),N_MINLOG))) /
-                                 pow(data->freq, model->VBICfNexpB);
-                    lnNdens[VBICFLBEPNOIZ] = 
-                                 log(MAX(noizDens[VBICFLBEPNOIZ],N_MINLOG));
+                        NevalSrc(&noizDens[VBICFLBEPNOIZ], NULL, ckt,
+                                     N_GAIN,inst->VBICbaseBXNode, inst->VBICbaseBPNode,
+                                     (double)0.0);
+                        noizDens[VBICFLBEPNOIZ] *= inst->VBICm * model->VBICfNcoef *
+                                     exp(model->VBICfNexpA *
+                                     log(MAX(fabs(*(ckt->CKTstate0 + inst->VBICibep)/inst->VBICm),N_MINLOG))) /
+                                     pow(data->freq, model->VBICfNexpB);
+                        lnNdens[VBICFLBEPNOIZ] =
+                                     log(MAX(noizDens[VBICFLBEPNOIZ],N_MINLOG));
+                    }
 
 
                     noizDens[VBICTOTNOIZ] = noizDens[VBICRCNOIZ] +

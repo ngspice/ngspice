@@ -64,6 +64,7 @@ June 2008 (revised October 2011)
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
 #include "ngspice/const.h"  /* jwan */
+#include "ngspice/trannoise_dev.h"
 #include "hsmhv2evalenv.h"
 /* #include "hsmhv2macro.h" */
 
@@ -138,6 +139,28 @@ int HSMHV2noise (
          TTEMP = ckt->CKTtemp;
          if ( here->HSMHV2_dtemp_Given ) { TTEMP = TTEMP + here->HSMHV2_dtemp ; }
          TTEMP = TTEMP + *(ckt->CKTstate0 + here->HSMHV2deltemp) ;
+
+         if ( ckt->CKTcurrentAnalysis & DOING_TRANNOISE ) {
+           if ( model->HSMHV2_corsrd == 1 || model->HSMHV2_corsrd == 3 || model->HSMHV2_cordrift == 1 ) {
+             trannoise_record_white(ckt, here->HSMHV2dNodePrime, here->HSMHV2dNode,
+                                    4.0 * C_KB * TTEMP * here->HSMHV2drainConductance);
+             trannoise_record_white(ckt, here->HSMHV2sNodePrime, here->HSMHV2sNode,
+                                    4.0 * C_KB * TTEMP * here->HSMHV2sourceConductance);
+           }
+           if ( model->HSMHV2_noise == 1 ) {
+             trannoise_record_white(ckt, here->HSMHV2dNodePrime, here->HSMHV2sNodePrime,
+                                    4.0 * C_KB * TTEMP * here->HSMHV2_noithrml);
+             trannoise_record_flicker(ckt, trannoise_hash_key(here->HSMHV2name, 1U),
+                                      here->HSMHV2dNodePrime, here->HSMHV2sNodePrime,
+                                      here->HSMHV2_noiflick, model->HSMHV2_falph);
+             trannoise_record_f2(ckt, trannoise_hash_key(here->HSMHV2name, 2U),
+                                 here->HSMHV2dNodePrime, here->HSMHV2sNodePrime,
+                                 here->HSMHV2_noiigate * here->HSMHV2_noicross * here->HSMHV2_noicross);
+           }
+           if ( data->prtSummary )
+             data->outNumber += HSMHV2NSRCS;
+           break;
+         }
 
          /* rs/rd thermal noise */
 	  if ( model->HSMHV2_corsrd == 1 || model->HSMHV2_corsrd == 3 ||  model->HSMHV2_cordrift == 1 ) {

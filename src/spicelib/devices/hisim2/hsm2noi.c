@@ -61,6 +61,7 @@ to others."
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
 #include "ngspice/const.h"  /* jwan */
+#include "ngspice/trannoise_dev.h"
 
 /*
  * HSM2noise (mode, operation, firstModel, ckt, data, OnDens)
@@ -142,6 +143,58 @@ int HSM2noise (
 	  if ( here->HSM2_temp_Given ) TTEMP = here->HSM2_ktemp ;
 	  if ( here->HSM2_dtemp_Given ) {
 	    TTEMP = TTEMP + here->HSM2_dtemp ;
+	  }
+
+	  if ( ckt->CKTcurrentAnalysis & DOING_TRANNOISE ) {
+	    if ( model->HSM2_corsrd < 0 ) {
+	      trannoise_record_white(ckt, here->HSM2dNodePrime, here->HSM2dNode,
+	                             4.0 * CONSTboltz * TTEMP * here->HSM2drainConductance);
+	      trannoise_record_white(ckt, here->HSM2sNodePrime, here->HSM2sNode,
+	                             4.0 * CONSTboltz * TTEMP * here->HSM2sourceConductance);
+	    }
+	    if ( model->HSM2_noise == 1 ) {
+	      double s_id_tot;
+	      if ( model->HSM2_corsrd <= 0 || here->HSM2internalGd <= 0.0 ) {
+	        G = here->HSM2_noithrml ;
+	      } else if ( here->HSM2_noithrml * here->HSM2internalGd * here->HSM2internalGs > 0.0 ) {
+	        G = here->HSM2_noithrml * here->HSM2internalGd * here->HSM2internalGs
+	          / ( here->HSM2_noithrml * here->HSM2internalGd
+	            + here->HSM2internalGd * here->HSM2internalGs
+	            + here->HSM2_noithrml * here->HSM2internalGs );
+	      } else {
+	        G = 0.0;
+	      }
+	      s_id_tot = 4.0 * CONSTboltz * TTEMP * G;
+	      sid = 4.0 * CONSTboltz * TTEMP * here->HSM2_noithrml;
+	      ci = here->HSM2_noicross;
+	      sigrat = (sid > 0.0 && here->HSM2_noiigate > 0.0) ? sqrt(here->HSM2_noiigate / sid) : 0.0;
+	      if (sigrat > 0.0 && sid > 0.0) {
+	        double s_corr = ci * ci * sid;
+	        if (s_corr > s_id_tot)
+	          s_corr = s_id_tot;
+	        if (s_id_tot - s_corr > 0.0)
+	          trannoise_record_white(ckt, here->HSM2dNodePrime, here->HSM2sNodePrime,
+	                                 s_id_tot - s_corr);
+	        trannoise_record_hpf_correlated(ckt, trannoise_hash_key(here->HSM2name, 2U),
+	            here->HSM2dNodePrime, here->HSM2sNodePrime, s_corr,
+	            here->HSM2gNodePrime, here->HSM2sNodePrime, sid,
+	            sigrat, (ci < 0.0) ? -1.0 : 1.0, here->HSM2_Qdrat, 0);
+	      } else {
+	        trannoise_record_white(ckt, here->HSM2dNodePrime, here->HSM2sNodePrime, s_id_tot);
+	      }
+	      trannoise_record_flicker(ckt, trannoise_hash_key(here->HSM2name, 1U),
+	                               here->HSM2dNodePrime, here->HSM2sNodePrime,
+	                               here->HSM2_noiflick, model->HSM2_falph);
+	    }
+	    trannoise_record_white(ckt, here->HSM2gNodePrime, here->HSM2sNodePrime,
+	                           2.0 * CHARGE * fabs(here->HSM2_igs));
+	    trannoise_record_white(ckt, here->HSM2gNodePrime, here->HSM2dNodePrime,
+	                           2.0 * CHARGE * fabs(here->HSM2_igd));
+	    trannoise_record_white(ckt, here->HSM2gNodePrime, here->HSM2bNodePrime,
+	                           2.0 * CHARGE * fabs(here->HSM2_igb));
+	    if ( data->prtSummary )
+	      data->outNumber += HSM2NSRCS;
+	    break;
 	  }
 
          /* rs/rd thermal noise */

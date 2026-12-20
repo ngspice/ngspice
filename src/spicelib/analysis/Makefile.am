@@ -98,6 +98,7 @@ libckt_la_SOURCES = \
 		tfsetp.c	\
 		tranaskq.c	\
 		traninit.c	\
+		trannoise_dev.c	\
 		transetp.c
 
 
