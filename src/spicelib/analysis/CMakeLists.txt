@@ -95,7 +95,6 @@ target_sources(ngspice_core PRIVATE
     tfsetp.c
     tranaskq.c
     traninit.c
-    trannoise_dev.c
     transetp.c)
 
 if(NGSPICE_ENABLE_PSS)

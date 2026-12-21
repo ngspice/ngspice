@@ -437,37 +437,11 @@ dot_tran(char *line, CKTcircuit *ckt, INPtables *tab, struct card *current,
             }
         }
     }
-    while (*line) {
-        INPgetTok(&line, &word, 1);	/* uic or noisefmax=... */
-        if (!word || !*word) {
-            tfree(word);
-            break;
-        }
-        if (cieq(word, "uic")) {
+    if (*line) {
+        INPgetTok(&line, &word, 1);	/* uic? */
+        if (strcmp(word, "uic") == 0) {
             ptemp.iValue = 1;
             GCA(INPapName, (ckt, which, foo, "uic", &ptemp));
-        } else if (cieq(word, "noisefmax") || cieq(word, "noisefmin") ||
-                   cieq(word, "noisescale")) {
-            char *pname = cieq(word, "noisefmax") ? "noisefmax" :
-                                cieq(word, "noisefmin") ? "noisefmin" : "noisescale";
-            dtemp = INPevaluate(&line, &error, 1);
-            if (error == 0) {
-                ptemp.rValue = dtemp;
-                GCA(INPapName, (ckt, which, foo, pname, &ptemp));
-            } else {
-                LITERR(" Error: invalid numeric value on .tran noise parameter\n");
-            }
-        } else if (cieq(word, "noiseseed") || cieq(word, "noiseosr") ||
-                   cieq(word, "noiseflicker")) {
-            char *pname = cieq(word, "noiseseed") ? "noiseseed" :
-                                cieq(word, "noiseosr") ? "noiseosr" : "noiseflicker";
-            dtemp = INPevaluate(&line, &error, 1);
-            if (error == 0) {
-                ptemp.iValue = (int)dtemp;
-                GCA(INPapName, (ckt, which, foo, pname, &ptemp));
-            } else {
-                LITERR(" Error: invalid integer value on .tran noise parameter\n");
-            }
         } else {
             LITERR(" Error: unknown parameter on .tran - ignored\n");
         }

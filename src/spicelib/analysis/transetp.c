@@ -53,39 +53,6 @@ TRANsetParm(CKTcircuit *ckt, JOB *anal, int which, IFvalue *value)
             job->TRANmode |= MODEUIC;
         }
         break;
-    case TRAN_NOISEFMAX:
-        if (value->rValue < 0.0) {
-            errMsg = copy("NOISEFMAX is invalid, must be >= 0.");
-            return(E_PARMVAL);
-        }
-        job->TRANnoiseFmax = value->rValue;
-        break;
-    case TRAN_NOISEFMIN:
-        if (value->rValue < 0.0) {
-            errMsg = copy("NOISEFMIN is invalid, must be >= 0.");
-            return(E_PARMVAL);
-        }
-        job->TRANnoiseFmin = value->rValue;
-        break;
-    case TRAN_NOISESEED:
-        job->TRANnoiseSeed = value->iValue;
-        job->TRANnoiseSeedGiven = 1;
-        break;
-    case TRAN_NOISESCALE:
-        if (value->rValue < 0.0) {
-            errMsg = copy("NOISESCALE is invalid, must be >= 0.");
-            return(E_PARMVAL);
-        }
-        job->TRANnoiseScale = value->rValue;
-        job->TRANnoiseScaleGiven = 1;
-        break;
-    case TRAN_NOISEOSR:
-        job->TRANnoiseOsr = value->iValue;
-        break;
-    case TRAN_NOISEFLICKER:
-        job->TRANnoiseFlicker = value->iValue;
-        job->TRANnoiseFlickerGiven = 1;
-        break;
 
     default:
         return(E_BADPARM);
@@ -95,17 +62,11 @@ TRANsetParm(CKTcircuit *ckt, JOB *anal, int which, IFvalue *value)
 
 
 static IFparm TRANparms[] = {
-    { "tstart",       TRAN_TSTART,       IF_SET|IF_REAL,    "starting time" },
-    { "tstop",        TRAN_TSTOP,        IF_SET|IF_REAL,    "ending time" },
-    { "tstep",        TRAN_TSTEP,        IF_SET|IF_REAL,    "time step" },
-    { "tmax",         TRAN_TMAX,         IF_SET|IF_REAL,    "maximum time step" },
-    { "uic",          TRAN_UIC,          IF_SET|IF_FLAG,    "use initial conditions" },
-    { "noisefmax",    TRAN_NOISEFMAX,    IF_SET|IF_REAL,    "device transient noise max frequency" },
-    { "noisefmin",    TRAN_NOISEFMIN,    IF_SET|IF_REAL,    "device transient noise 1/f min frequency" },
-    { "noiseseed",    TRAN_NOISESEED,    IF_SET|IF_INTEGER, "device transient noise RNG seed" },
-    { "noisescale",   TRAN_NOISESCALE,   IF_SET|IF_REAL,    "device transient noise amplitude scale" },
-    { "noiseosr",     TRAN_NOISEOSR,     IF_SET|IF_INTEGER, "device transient noise oversampling ratio" },
-    { "noiseflicker", TRAN_NOISEFLICKER, IF_SET|IF_INTEGER, "enable/disable 1/f flicker noise in transient" },
+    { "tstart",     TRAN_TSTART,    IF_SET|IF_REAL, "starting time" },
+    { "tstop",      TRAN_TSTOP,     IF_SET|IF_REAL, "ending time" },
+    { "tstep",      TRAN_TSTEP,     IF_SET|IF_REAL, "time step" },
+    { "tmax",       TRAN_TMAX,      IF_SET|IF_REAL, "maximum time step" },
+    { "uic",        TRAN_UIC,       IF_SET|IF_FLAG, "use initial conditions" },
 };
 
 SPICEanalysis TRANinfo  = {

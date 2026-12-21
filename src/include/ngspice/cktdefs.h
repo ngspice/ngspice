@@ -294,7 +294,6 @@ struct CKTcircuit {
     int CKTtroubleNode;         /* Non-convergent node number */
     GENinstance *CKTtroubleElt; /* Non-convergent device instance */
     int CKTvarHertz;            /* variable HERTZ in B source */
-    struct trannoise_ctx *CKTtranNoise; /* device-level transient noise state */
 /* gtri - evt - wbk - 5/20/91 - add event-driven and enhancements data */
 #ifdef XSPICE
     Evt_Ckt_Data_t *evt;        /* all data about event driven stuff */

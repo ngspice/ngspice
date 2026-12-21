@@ -21,7 +21,6 @@ Modified: 2023 XSPICE breakpoint fix for shared ngspice by Vyacheslav Shevchuk
 #include "ngspice/sperror.h"
 #include "ngspice/fteext.h"
 #include "ngspice/missing_math.h"
-#include "ngspice/trannoise_dev.h"
 
 /* for setting breakpoints required by dbs data base */
 extern struct dbcomm *dbs;
@@ -395,18 +394,6 @@ DCtran(CKTcircuit *ckt,
                   (size_t) ckt->CKTnumStates * sizeof(double));
         }
 
-        /* Initialize device-level transient noise if requested */
-        trannoise_free(ckt);
-        if (job->TRANnoiseFmax > 0.0 &&
-            (!job->TRANnoiseScaleGiven || job->TRANnoiseScale > 0.0)) {
-            error = trannoise_init(ckt, job);
-            if (error) {
-                SPfrontEnd->OUTendPlot(job->TRANplot);
-                job->TRANplot = NULL;
-                return(error);
-            }
-        }
-
 #ifdef WANT_SENSE2
         if(ckt->CKTsenInfo && (ckt->CKTsenInfo->SENmode & TRANSEN)){
             size = SMPmatSize(ckt->CKTmatrix);
@@ -459,8 +446,6 @@ DCtran(CKTcircuit *ckt,
     /* end LTRA code addition */
 
     error = CKTaccept(ckt);
-    if (ckt->CKTtranNoise)
-        trannoise_accept(ckt);
 #ifdef NEWRETRY
     /* Keep the accepted solution: a retry after non-convergence starts from it */
     if (ckt->CKTrhsAccepted)
@@ -545,7 +530,6 @@ DCtran(CKTcircuit *ckt,
             fprintf(stdout, "\nNote: Autostop after %e s, all measurement conditions are fulfilled.\n", ckt->CKTtime);
 
         /* Final return from tran upon success */
-        trannoise_free(ckt);
         ckt->CKTag[0] = ckt->CKTag[1] = 0.;
         return(OK);
     }
@@ -575,8 +559,6 @@ resume:
 #endif
 
     ckt->CKTdelta = MIN(ckt->CKTdelta,ckt->CKTmaxStep);
-    if (ckt->CKTtranNoise)
-        trannoise_limit_delta(ckt);
 
 #ifdef XSPICE
     /* Cut integration order if first timepoint after breakpoint */
@@ -1019,7 +1001,6 @@ resume:
                 SPfrontEnd->OUTendPlot(job->TRANplot);
                 job->TRANplot = NULL;
                 UPDATE_STATS(0);
-                trannoise_free(ckt);
                 ckt->CKTag[0] = ckt->CKTag[1] = 0.;
                 /* return upon convergence failure */
                 return(E_TIMESTEP);
@@ -1101,6 +1082,5 @@ DCtran_step_quit(CKTcircuit* ckt) {
         return 0;
     SPfrontEnd->OUTendPlot(job->TRANplot);
     job->TRANplot = NULL;
-    trannoise_free(ckt);
     return(OK);
 }

@@ -29,7 +29,6 @@ standard can be found at: http://www.si2.org/cmc
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
 #include "ngspice/const.h"
-#include "ngspice/trannoise_dev.h"
 
 
 /*
@@ -486,28 +485,6 @@ double mult_i, mult_fn;
                                                here->BSIM4sNodePrime, T2 * T4 * mult_i);
 
                      /* Evaluate output noise due to two correlated noise sources */
-                     if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
-                         double k4t = 4.0 * CONSTboltz * ckt->CKTtemp;
-                         uint64_t ckey = trannoise_hash_key(here->BSIM4name, 1U);
-                         if (here->BSIM4mode >= 0) {
-                             trannoise_record_hpf_correlated(ckt, ckey,
-                                 here->BSIM4dNodePrime, here->BSIM4sNodePrime,
-                                 k4t * T2 * T3 * mult_i,
-                                 here->BSIM4gNodePrime, here->BSIM4sNodePrime,
-                                 k4t * T2 * mult_i,
-                                 sigrat, 1.0, 0.0, 1);
-                         } else {
-                             trannoise_record_hpf_correlated(ckt, ckey,
-                                 here->BSIM4sNodePrime, here->BSIM4dNodePrime,
-                                 k4t * T2 * T3 * mult_i,
-                                 here->BSIM4gNodePrime, here->BSIM4dNodePrime,
-                                 k4t * T2 * mult_i,
-                                 sigrat, 1.0, 0.0, 1);
-                         }
-                         noizDens[BSIM4CORLNOIZ] = 0.0;
-                         lnNdens[BSIM4CORLNOIZ] = log(N_MINLOG);
-                         break;
-                     }
                      omega = 2.0 * M_PI * data->freq;
                      T5 = omega * sigrat;
                      T6 = T5 * T5;

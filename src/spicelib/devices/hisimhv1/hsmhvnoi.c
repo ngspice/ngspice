@@ -22,7 +22,6 @@
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
 #include "ngspice/const.h"  /* jwan */
-#include "ngspice/trannoise_dev.h"
 #include "hsmhvevalenv.h"
 /* #include "hsmhvmacro.h" */
 
@@ -97,28 +96,6 @@ int HSMHVnoise (
          TTEMP = ckt->CKTtemp;
          if ( here->HSMHV_dtemp_Given ) { TTEMP = TTEMP + here->HSMHV_dtemp ; }
          TTEMP = TTEMP + *(ckt->CKTstate0 + here->HSMHVdeltemp) ;
-
-         if ( ckt->CKTcurrentAnalysis & DOING_TRANNOISE ) {
-           if ( model->HSMHV_corsrd == 1 || model->HSMHV_corsrd == 3 ) {
-             trannoise_record_white(ckt, here->HSMHVdNodePrime, here->HSMHVdNode,
-                                    4.0 * C_KB * TTEMP * here->HSMHVdrainConductance);
-             trannoise_record_white(ckt, here->HSMHVsNodePrime, here->HSMHVsNode,
-                                    4.0 * C_KB * TTEMP * here->HSMHVsourceConductance);
-           }
-           if ( model->HSMHV_noise == 1 ) {
-             trannoise_record_white(ckt, here->HSMHVdNodePrime, here->HSMHVsNodePrime,
-                                    4.0 * C_KB * TTEMP * here->HSMHV_noithrml);
-             trannoise_record_flicker(ckt, trannoise_hash_key(here->HSMHVname, 1U),
-                                      here->HSMHVdNodePrime, here->HSMHVsNodePrime,
-                                      here->HSMHV_noiflick, model->HSMHV_falph);
-             trannoise_record_f2(ckt, trannoise_hash_key(here->HSMHVname, 2U),
-                                 here->HSMHVdNodePrime, here->HSMHVsNodePrime,
-                                 here->HSMHV_noiigate * here->HSMHV_noicross * here->HSMHV_noicross);
-           }
-           if ( data->prtSummary )
-             data->outNumber += HSMHVNSRCS;
-           break;
-         }
 
          /* rs/rd thermal noise */
 	  if ( model->HSMHV_corsrd == 1 || model->HSMHV_corsrd == 3 ) {

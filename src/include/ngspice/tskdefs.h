@@ -32,7 +32,6 @@ struct TSKtask {
 #ifdef RFSPICE
 #define DOING_SP   16
 #endif
-#define DOING_TRANNOISE 32
 
     int TSKbypass;
     int TSKdcMaxIter;       /* iteration limit for dc op.  (itl1) */

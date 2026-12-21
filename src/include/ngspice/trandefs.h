@@ -25,15 +25,6 @@ typedef struct {
     double TRANinitTime;
     long TRANmode;
     runDesc *TRANplot;
-    double TRANnoiseFmax;
-    double TRANnoiseFmin;
-    double TRANnoiseScale;
-    int TRANnoiseSeed;
-    int TRANnoiseOsr;
-    int TRANnoiseFlicker;
-    unsigned int TRANnoiseScaleGiven:1;
-    unsigned int TRANnoiseSeedGiven:1;
-    unsigned int TRANnoiseFlickerGiven:1;
 } TRANan;
 
 enum {
@@ -42,12 +33,6 @@ enum {
     TRAN_TSTEP,
     TRAN_TMAX,
     TRAN_UIC,
-    TRAN_NOISEFMAX,
-    TRAN_NOISEFMIN,
-    TRAN_NOISESEED,
-    TRAN_NOISESCALE,
-    TRAN_NOISEOSR,
-    TRAN_NOISEFLICKER,
 };
 
 #endif

@@ -27,7 +27,6 @@ ngspice integration
 #include "ngspice/noisedef.h"
 #include "ngspice/const.h"
 #include "ngspice/suffix.h"
-#include "ngspice/trannoise_dev.h"
 
 
 /* This routine is VERY closely based on the standard MOS noise function.
@@ -109,48 +108,6 @@ SOI3noise (int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
  * is valid in ALL regions and not just saturation.
  */
                     EffectiveLength=inst->SOI3l - 2*model->SOI3latDiff;
-		    if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
-			double ttemp = ckt->CKTtemp + *(ckt->CKTstate0 + inst->SOI3deltaT);
-			double psd_id = (4.0 * CONSTboltz * ttemp *
-			    inst->SOI3ueff * inst->SOI3m *
-			    fabs(*(ckt->CKTstate0 + inst->SOI3qd) +
-			         *(ckt->CKTstate0 + inst->SOI3qs))) /
-			    (EffectiveLength * EffectiveLength);
-			double psd_fl = 0.0;
-			double alpha = 1.0;
-
-			trannoise_record_white(ckt, inst->SOI3dNodePrime, inst->SOI3dNode,
-			    4.0 * CONSTboltz * ttemp * inst->SOI3drainConductance * inst->SOI3m);
-			trannoise_record_white(ckt, inst->SOI3sNodePrime, inst->SOI3sNode,
-			    4.0 * CONSTboltz * ttemp * inst->SOI3sourceConductance * inst->SOI3m);
-			trannoise_record_white(ckt, inst->SOI3dNodePrime, inst->SOI3sNodePrime,
-			    psd_id);
-			switch (model->SOI3nLev) {
-			case 2:
-			    psd_fl = model->SOI3fNcoef *
-				(inst->SOI3gmf * inst->SOI3m) * (inst->SOI3gmf * inst->SOI3m) /
-				(model->SOI3frontOxideCapFactor * inst->SOI3w * inst->SOI3m *
-				 EffectiveLength);
-			    alpha = model->SOI3fNexp;
-			    break;
-			case 1:
-			    psd_fl = model->SOI3fNcoef *
-				exp(model->SOI3fNexp * log(MAX(fabs(inst->SOI3id * inst->SOI3m), N_MINLOG))) /
-				(EffectiveLength * inst->SOI3w * inst->SOI3m * model->SOI3frontOxideCapFactor);
-			    break;
-			case 0:
-			default:
-			    psd_fl = model->SOI3fNcoef *
-				exp(model->SOI3fNexp * log(MAX(fabs(inst->SOI3id), N_MINLOG))) /
-				(EffectiveLength * EffectiveLength * model->SOI3frontOxideCapFactor);
-			    break;
-			}
-			trannoise_record_flicker(ckt, trannoise_hash_key(inst->SOI3name, 1U),
-			    inst->SOI3dNodePrime, inst->SOI3sNodePrime, psd_fl, alpha);
-			if (data->prtSummary)
-			    data->outNumber += SOI3NSRCS;
-			break;
-		    }
 		    NevalSrc(&noizDens[SOI3RDNOIZ], NULL,
 				 ckt,N_GAIN,inst->SOI3dNodePrime,inst->SOI3dNode,
 				 (double)0.0);

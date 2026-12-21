@@ -10,7 +10,6 @@ Modified by Dietmar Warning 2003
 #include "ngspice/iferrmsg.h"
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
-#include "ngspice/trannoise_dev.h"
 
 /*
 *DIOnoise (mode, operation, firstModel, ckt, data, OnDens)
@@ -99,26 +98,15 @@ DIOnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
                         ckt, SHOTNOISE, inst->DIOposPrimeNode, inst->DIOnegNode,
                         *(ckt->CKTstate0 + inst->DIOcurrent));
 
-                    if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
-                        double psd1 = model->DIOfNcoef *
-                            exp(model->DIOfNexp *
-                                log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrent) / inst->DIOm), N_MINLOG))) *
-                            inst->DIOm;
-                        trannoise_record_flicker(ckt, trannoise_hash_key(inst->DIOname, 1U),
-                            inst->DIOposPrimeNode, inst->DIOnegNode, psd1, 1.0);
-                        noizDens[DIOFLNOIZ] = 0.0;
-                        lnNdens[DIOFLNOIZ] = log(N_MINLOG);
-                    } else {
-                        NevalSrc(&noizDens[DIOFLNOIZ], NULL, ckt,
-                            N_GAIN, inst->DIOposPrimeNode, inst->DIOnegNode,
-                            (double) 0.0);
-                        noizDens[DIOFLNOIZ] *= model->DIOfNcoef *
-                            exp(model->DIOfNexp *
-                                log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrent) / inst->DIOm), N_MINLOG))) /
-                            data->freq * inst->DIOm;
-                        lnNdens[DIOFLNOIZ] =
-                            log(MAX(noizDens[DIOFLNOIZ], N_MINLOG));
-                    }
+                    NevalSrc(&noizDens[DIOFLNOIZ], NULL, ckt,
+                        N_GAIN, inst->DIOposPrimeNode, inst->DIOnegNode,
+                        (double) 0.0);
+                    noizDens[DIOFLNOIZ] *= model->DIOfNcoef *
+                        exp(model->DIOfNexp *
+                            log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrent) / inst->DIOm), N_MINLOG))) /
+                        data->freq * inst->DIOm;
+                    lnNdens[DIOFLNOIZ] =
+                        log(MAX(noizDens[DIOFLNOIZ], N_MINLOG));
 
                     noizDens[DIOTOTNOIZ] = noizDens[DIORSNOIZ] +
                         noizDens[DIOIDNOIZ] +
@@ -134,26 +122,15 @@ DIOnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
                             ckt, SHOTNOISE, inst->DIOposSwPrimeNode, inst->DIOnegNode,
                             *(ckt->CKTstate0 + inst->DIOcurrentSW));
 
-                        if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
-                            double psd1sw = model->DIOfNcoef *
-                                exp(model->DIOfNexp *
-                                    log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrentSW) / inst->DIOm), N_MINLOG))) *
-                                inst->DIOm;
-                            trannoise_record_flicker(ckt, trannoise_hash_key(inst->DIOname, 2U),
-                                inst->DIOposSwPrimeNode, inst->DIOnegNode, psd1sw, 1.0);
-                            noizDens[DIOFLSWNOIZ] = 0.0;
-                            lnNdens[DIOFLSWNOIZ] = log(N_MINLOG);
-                        } else {
-                            NevalSrc(&noizDens[DIOFLSWNOIZ], NULL, ckt,
-                                N_GAIN, inst->DIOposSwPrimeNode, inst->DIOnegNode,
-                                (double) 0.0);
-                            noizDens[DIOFLSWNOIZ] *= model->DIOfNcoef *
-                                exp(model->DIOfNexp *
-                                    log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrentSW) / inst->DIOm), N_MINLOG))) /
-                                data->freq * inst->DIOm;
-                            lnNdens[DIOFLSWNOIZ] =
-                                log(MAX(noizDens[DIOFLSWNOIZ], N_MINLOG));
-                        }
+                        NevalSrc(&noizDens[DIOFLSWNOIZ], NULL, ckt,
+                            N_GAIN, inst->DIOposSwPrimeNode, inst->DIOnegNode,
+                            (double) 0.0);
+                        noizDens[DIOFLSWNOIZ] *= model->DIOfNcoef *
+                            exp(model->DIOfNexp *
+                                log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrentSW) / inst->DIOm), N_MINLOG))) /
+                            data->freq * inst->DIOm;
+                        lnNdens[DIOFLSWNOIZ] =
+                            log(MAX(noizDens[DIOFLSWNOIZ], N_MINLOG));
 
                         noizDens[DIOTOTNOIZ] += noizDens[DIORSSWNOIZ] +
                             noizDens[DIOIDSWNOIZ] +

@@ -26,7 +26,6 @@
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
 #include "ngspice/const.h"
-#include "ngspice/trannoise_dev.h"
 
 
 /*
@@ -421,28 +420,6 @@ double m;
                                                here->BSIM4v7sNodePrime, T2 * T4 * m);
 
                                      /* Evaluate output noise due to two correlated noise sources */
-                                     if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
-                                         double k4t = 4.0 * CONSTboltz * ckt->CKTtemp;
-                                         uint64_t ckey = trannoise_hash_key(here->BSIM4v7name, 1U);
-                                         if (here->BSIM4v7mode >= 0) {
-                                             trannoise_record_hpf_correlated(ckt, ckey,
-                                                 here->BSIM4v7dNodePrime, here->BSIM4v7sNodePrime,
-                                                 k4t * T2 * T3 * m,
-                                                 here->BSIM4v7gNodePrime, here->BSIM4v7sNodePrime,
-                                                 k4t * T2 * m,
-                                                 sigrat, 1.0, 0.0, 1);
-                                         } else {
-                                             trannoise_record_hpf_correlated(ckt, ckey,
-                                                 here->BSIM4v7sNodePrime, here->BSIM4v7dNodePrime,
-                                                 k4t * T2 * T3 * m,
-                                                 here->BSIM4v7gNodePrime, here->BSIM4v7dNodePrime,
-                                                 k4t * T2 * m,
-                                                 sigrat, 1.0, 0.0, 1);
-                                         }
-                                         noizDens[BSIM4v7CORLNOIZ] = 0.0;
-                                         lnNdens[BSIM4v7CORLNOIZ] = log(N_MINLOG);
-                                         break;
-                                     }
                                      omega = 2.0 * M_PI * data->freq;
                                      T5 = omega * sigrat;
                                      T6 = T5 * T5;

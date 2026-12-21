@@ -17,7 +17,6 @@ Modified: 2000 AlansFixes
 #include "ngspice/cktdefs.h"
 #include "ngspice/devdefs.h"
 #include "ngspice/sperror.h"
-#include "ngspice/trannoise_dev.h"
 
 #ifdef XSPICE
 #include "ngspice/enh.h"
@@ -90,9 +89,6 @@ CKTload(CKTcircuit *ckt)
             if (error) return(error);
         }
     }
-
-    if (ckt->CKTtranNoise && (ckt->CKTmode & MODETRAN) && !(ckt->CKTmode & MODETRANOP))
-        trannoise_stamp_rhs(ckt);
 
 
 #ifdef XSPICE
