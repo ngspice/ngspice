@@ -1009,6 +1009,7 @@ copy/Y "$(ProjectDir)..\src\frontend\snp2va.c" "$(ProjectDir)..\src\frontend\snp
     <ClInclude Include="..\src\include\ngspice\osdiitf.h" />
     <ClInclude Include="..\src\include\ngspice\logicexp.h" />
     <ClInclude Include="..\src\include\ngspice\spardefs.h" />
+    <ClInclude Include="..\src\include\ngspice\trannoise_dev.h" />
     <ClInclude Include="..\src\include\ngspice\wincolornames.h" />
     <ClInclude Include="..\src\include\ngspice\compatmode.h" />
     <ClInclude Include="..\src\include\ngspice\complex.h" />
@@ -1869,6 +1870,7 @@ copy/Y "$(ProjectDir)..\src\frontend\snp2va.c" "$(ProjectDir)..\src\frontend\snp
     <ClCompile Include="..\src\spicelib\analysis\tfsetp.c" />
     <ClCompile Include="..\src\spicelib\analysis\tranaskq.c" />
     <ClCompile Include="..\src\spicelib\analysis\traninit.c" />
+    <ClCompile Include="..\src\spicelib\analysis\trannoise_dev.c" />
     <ClCompile Include="..\src\spicelib\analysis\transetp.c" />
     <ClCompile Include="..\src\spicelib\devices\asrc\asrc.c" />
     <ClCompile Include="..\src\spicelib\devices\asrc\asrcacld.c" />
