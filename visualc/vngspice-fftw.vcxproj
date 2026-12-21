@@ -994,6 +994,7 @@ lib /machine:x64 /def:..\..\fftw-3.3-dll64\libfftw3-3.def /out:"$(IntDir)libfftw
     <ClInclude Include="..\src\include\ngspice\osdiitf.h" />
     <ClInclude Include="..\src\include\ngspice\logicexp.h" />
     <ClInclude Include="..\src\include\ngspice\spardefs.h" />
+    <ClInclude Include="..\src\include\ngspice\trannoise_dev.h" />
     <ClInclude Include="..\src\include\ngspice\wincolornames.h" />
     <ClInclude Include="..\src\include\ngspice\compatmode.h" />
     <ClInclude Include="..\src\include\ngspice\complex.h" />
@@ -1854,6 +1855,7 @@ lib /machine:x64 /def:..\..\fftw-3.3-dll64\libfftw3-3.def /out:"$(IntDir)libfftw
     <ClCompile Include="..\src\spicelib\analysis\tfsetp.c" />
     <ClCompile Include="..\src\spicelib\analysis\tranaskq.c" />
     <ClCompile Include="..\src\spicelib\analysis\traninit.c" />
+    <ClCompile Include="..\src\spicelib\analysis\trannoise_dev.c" />
     <ClCompile Include="..\src\spicelib\analysis\transetp.c" />
     <ClCompile Include="..\src\spicelib\devices\asrc\asrc.c" />
     <ClCompile Include="..\src\spicelib\devices\asrc\asrcacld.c" />
