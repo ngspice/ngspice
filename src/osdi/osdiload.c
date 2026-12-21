@@ -483,9 +483,6 @@ static void load(CKTcircuit *ckt, const GENinstance *gen_inst, void *model,
         double residual_react =
             *((double *)(((char *)inst) + descr->nodes[i].react_residual_off));
 
-        /* save previous accepted charge for oscillation detection */
-        double q_old_charge = ckt->CKTstate1[state];
-
         /* store charges in state vector*/
         ckt->CKTstate0[state] = residual_react;
         if (is_init_tran) {
@@ -505,14 +502,6 @@ static void load(CKTcircuit *ckt, const GENinstance *gen_inst, void *model,
           ckt->CKTstate0[state + 1] = 0.0;
           stamp = 0.0;
           ckt->CKTnoncon++;
-        } else if (residual_react == q_old_charge) {
-          /* Charge is identical to the previous accepted value (zeroth-order
-             predictor).  TRAP gives q_dot_new = −q_dot_old, so the sign
-             flips every timestep — an artificial oscillation that reverses
-             the sign of the RHS contribution and derails the first N-R step.
-             Zero both the stamp and the stored derivative to kill it. */
-          ckt->CKTstate0[state + 1] = 0.0;
-          stamp = 0.0;
         } else {
           /* Finite q_dot of any magnitude is stamped as-is.  No
              magnitude clamp — see sanitize_residuals comment for why
