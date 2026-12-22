@@ -108,9 +108,12 @@ CKTop (CKTcircuit *ckt, long int firstmode, long int continuemode,
 #endif
 
     fprintf(cp_err, "\nError: The operating point could not be simulated successfully.\n");
-    if (ft_stricterror)
+    if (!cp_getvar("interactive", CP_BOOL, NULL, 0))
         controlled_exit(1);
-    fprintf(cp_err, "    Any of the following steps may fail.!\n\n");
+    else {
+        fprintf(cp_err, "    Any of the following steps may fail.!\n\n");
+        cp_evloop(NULL);
+    }
 
     return converged;
 }
