@@ -1,0 +1,47 @@
+Device noise in transient simulation, step by step
+
+A .tran or tran line with the parameter noisefmax adds the noise of all devices
+(thermal, shot, 1/f) to the transient simulation:
+
+tran tstep tstop [tstart [tmax]] noisefmax=<Hz> [noisefmin=<Hz>] [noiseseed=<int>]
+     [noisescale=<val>] [noiseosr=<int>] [noiseflicker=0|1]
+
+noisefmax     upper limit of the noise bandwidth. The maximum time step is reduced
+              to 1/(12*noisefmax).
+noisefmin     lower limit for 1/f noise, default 1/tstop
+noiseseed     each seed gives another, reproducible noise sequence, default 1
+noisescale    multiplies all noise amplitudes, default 1
+noiseosr      oversampling, time step = 1/(2*noiseosr*noisefmax), default 6
+noiseflicker  0 switches 1/f noise off, default 1
+
+Each example runs .noise and transient noise at the same operating point, prints
+the difference in dB, and plots both spectra. No external models are needed.
+
+* 1-rc-thermal
+thermal noise of a resistor, sqrt(k*T/C)
+
+* 2-res-flicker
+1/f noise of a resistor with DC current
+
+* 3-diode
+shot noise and 1/f noise
+
+* 4-bsim45-bsim46
+common source amplifiers with BSIM4.5 and BSIM4.6
+
+* 5-bsim48-tnoimod2
+BSIM4.8, tnoimod=2: correlated gate and drain noise, compared to tnoimod=0
+
+* 6-switched-on
+the transistor is off at the beginning and is switched on during the run
+
+* 7-xspice-gain
+noise of XSPICE code models
+
+An example with PSP103 (OSDI) and the IHP Open PDK is
+../../IHPOpenSourcePDK/nmos_transient_noise_PSP103.cir
+
+What to expect: The transient spectra are averaged over 8 runs only. The values
+printed for the lowest frequency band, which has only few frequency points, may
+be off by up to ~1 dB, the others by about 0.4 dB. More seeds reduce the scatter.
+Each example needs a few seconds (tested with both FFTW3 and non-FFTW builds).

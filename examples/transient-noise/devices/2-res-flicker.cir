@@ -1,0 +1,68 @@
+Transient noise, step 2: 1/f noise of a biased resistor
+*
+* A resistor carrying a DC current, model parameters kf and af. Below about
+* 1 MHz 1/f noise dominates, above it thermal noise does.
+* noiseflicker=0 on the tran line would switch the 1/f part off.
+
+vin in 0 dc 1 ac 1
+r1 in out rmod 1k
+r2 out 0 1k
+c1 out 0 10p
+.model rmod r (kf=6.6e-11 af=2)
+
+.control
+set specwindow = hanning
+
+* --- a) small-signal noise at the operating point
+op
+print v(out)
+noise v(out) vin lin 1000 10k 10meg
+setplot noise1
+let small_signal = onoise_spectrum
+
+* --- b) transient noise, spectra averaged over 8 runs
+* tstep = 1/(12*noisefmax), the internal noise grid. Data before 10u are dropped.
+set pplot = ""
+foreach seed 1 2 3 4 5 6 7 8
+  tran 8.3333n 110u 10u 8.3333n noisefmax=10meg noisefmin=10k noiseseed=$seed
+  linearize v(out)
+  let vn1 = v(out) - mean(v(out))
+  psd 1 vn1
+* 1.5: hanning window noise bandwidth; frequency[1]*100u corrects non-FFTW3 zero-padding (=1 with FFTW3)
+  let pscale = frequency[1] * 100u / 1.5 / 8
+  if $seed = 1
+    set pplot = $curplot
+    let psum = mag(vn1) * pscale
+  else
+    let {$pplot}.psum = {$pplot}.psum + mag(vn1) * pscale
+  end
+end
+
+* --- c) compare, transient noise versus .noise
+setplot $pplot
+let tran_noise = sqrt(psum)
+let df = frequency[1]
+let k1a = floor(20k / df + 0.5)
+let k1b = floor(200k / df + 0.5)
+let k2a = floor(210k / df + 0.5)
+let k2b = floor(2meg / df + 0.5)
+let k3a = floor(2.01meg / df + 0.5)
+let k3b = floor(8meg / df + 0.5)
+let d1 = 10 * log10(mean(psum[$&k1a,$&k1b]) / mean(noise1.small_signal[1,19]^2))
+let d2 = 10 * log10(mean(psum[$&k2a,$&k2b]) / mean(noise1.small_signal[20,199]^2))
+let d3 = 10 * log10(mean(psum[$&k3a,$&k3b]) / mean(noise1.small_signal[200,799]^2))
+echo
+echo "v(out): transient noise relative to .noise"
+echo "  20 kHz ... 200 kHz: $&d1 dB"
+echo "  200 kHz ... 2 MHz : $&d2 dB"
+echo "  2 MHz ... 8 MHz   : $&d3 dB"
+
+if $?batchmode
+else
+  set xbrushwidth=2
+  setplot $pplot
+  plot noise1.small_signal tran_noise loglog xlimit 10k 10meg xlabel 'Hz' ylabel 'V/sqrt(Hz)' title 'v(out)'
+end
+.endc
+
+.end

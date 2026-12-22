@@ -13,3 +13,6 @@ emulation of shot noise in a diode
 
 * rts-1.cir
 random telegraph signals noise
+
+* devices (directory)
+noise of all devices in a transient simulation, compared to .noise, step by step
