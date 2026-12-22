@@ -261,6 +261,12 @@ struct trannoise_ctx {
     tn_flicker_src *flickers;
     int             n_flickers;
     int             cap_flickers;
+
+    /* Sources are recorded in the same order on every probe: start the key
+     * search behind the last hit instead of at zero. */
+    int             hint_corr;
+    int             hint_hpf;
+    int             hint_flicker;
     int            *slot_to_flicker; /* [n_slots], -1 if not a flicker source yet */
 
     /* Built-in DEVnoise summary metadata */
@@ -405,10 +411,15 @@ tn_find_or_add_pair(struct trannoise_ctx *ctx, int n1, int n2)
 static int
 tn_find_or_add_corr(struct trannoise_ctx *ctx, uint64_t key)
 {
-    int i;
-    for (i = 0; i < ctx->n_corrs; i++) {
-        if (ctx->corrs[i].key == key)
+    int i, k;
+    for (k = 0; k < ctx->n_corrs; k++) {
+        i = ctx->hint_corr + k;
+        if (i >= ctx->n_corrs)
+            i -= ctx->n_corrs;
+        if (ctx->corrs[i].key == key) {
+            ctx->hint_corr = (i + 1 < ctx->n_corrs) ? i + 1 : 0;
             return i;
+        }
     }
     if (ctx->n_corrs >= ctx->cap_corrs) {
         int new_cap = (ctx->cap_corrs == 0) ? 16 : ctx->cap_corrs * 2;
@@ -426,10 +437,15 @@ tn_find_or_add_corr(struct trannoise_ctx *ctx, uint64_t key)
 static int
 tn_find_or_add_hpf(struct trannoise_ctx *ctx, uint64_t key)
 {
-    int i;
-    for (i = 0; i < ctx->n_hpfs; i++) {
-        if (ctx->hpfs[i].key == key)
+    int i, k;
+    for (k = 0; k < ctx->n_hpfs; k++) {
+        i = ctx->hint_hpf + k;
+        if (i >= ctx->n_hpfs)
+            i -= ctx->n_hpfs;
+        if (ctx->hpfs[i].key == key) {
+            ctx->hint_hpf = (i + 1 < ctx->n_hpfs) ? i + 1 : 0;
             return i;
+        }
     }
     if (ctx->n_hpfs >= ctx->cap_hpfs) {
         int new_cap = (ctx->cap_hpfs == 0) ? 16 : ctx->cap_hpfs * 2;
@@ -514,16 +530,21 @@ static int
 tn_find_or_add_flicker(struct trannoise_ctx *ctx, uint64_t key,
                        int slot_idx, int n1, int n2)
 {
-    int i;
+    int i, k;
     if (n1 == n2 || (n1 <= 0 && n2 <= 0))
         return -1;
     if (slot_idx >= 0 && slot_idx < ctx->n_slots &&
         ctx->slot_to_flicker[slot_idx] >= 0)
         return ctx->slot_to_flicker[slot_idx];
 
-    for (i = 0; i < ctx->n_flickers; i++) {
-        if (ctx->flickers[i].key == key)
+    for (k = 0; k < ctx->n_flickers; k++) {
+        i = ctx->hint_flicker + k;
+        if (i >= ctx->n_flickers)
+            i -= ctx->n_flickers;
+        if (ctx->flickers[i].key == key) {
+            ctx->hint_flicker = (i + 1 < ctx->n_flickers) ? i + 1 : 0;
             return i;
+        }
     }
 
     if (ctx->n_flickers >= ctx->cap_flickers) {
@@ -1295,7 +1316,8 @@ trannoise_limit_delta(CKTcircuit *ckt)
     if (rem <= ckt->CKTdelmin)
         return;
 
-    if (ckt->CKTdelta > rem) {
+    if (ckt->CKTdelta > rem * (1.0 - 1.0e-6)) {
+        /* reaches the next grid point (almost): land on it in one step */
         ckt->CKTdelta = rem;
     } else if (ckt->CKTdelta > 0.65 * rem && rem > 2.0 * ckt->CKTdelmin) {
         /* Avoid leaving a tiny sliver step just before t_next */
