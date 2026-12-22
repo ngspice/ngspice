@@ -1,0 +1,41 @@
+ Zhishuai Zhang wants to merge 1 commit from /u/tokenzhang/ngspice/ to hv_zz_hb, 1 hour ago
+Summary & Scope
+
+Replaces dense O(N_tot^3) Gaussian elimination (pss_csolve) in src/spicelib/analysis/dcpss.c (pac_solve_at, pac_solve_adjoint, psp_solve_port, and 1-tone HBanalyze) with ngspice's bundled KLU complex sparse solver (klu_analyze, klu_z_factor, klu_z_solve, klu_z_tsolve) in KLU-enabled builds, keeping the original dense fallback under #else when built without KLU.
+Explicit Scope Boundaries
+
+    KLU is used for conversion-matrix linear solves in .pac, .pnoise (including cyclo), .pxf, .psp, and 1-tone hb in KLU-enabled builds.
+    PSS time-domain shooting still uses Sparse 1.3 (upstream DCpss continues to reject .option klu on .pss).
+    Two-tone QPSS-HB / QPAC / QPNoise / QPXF still use the existing dense pss_csolve path (verified unchanged).
+    16384 is the code dimension ceiling on N_tot = (2M+1) * N under #ifdef KLU (replacing 400 / 900), not a runtime or memory guarantee for arbitrary dense circuits.
+    Note: in unmodified pre-master-48 (9727c7c), --disable-klu --enable-pss has pre-existing missing #ifdef KLU / OK header issues in dcpss.c and com_qpac.c/com_qpxf.c/com_qpss.c.
+
+Verification Results (Cross-Binary Parity vs Unmodified pre-master-48 9727c7c)
+
+Verified directly against a separately built unmodified pre-master-48 (9727c7c) binary (dense dcpss.c):
+
+    BSIM4 active switched mixer (all complex sidebands 0, +/-1, +/-2):
+    .pac: max rel diff 3.05e-15
+    .pnoise: 1.28e-15
+    .pxf: 4.00e-15
+    2-port .psp: 3.15e-15
+    1-tone hb: 5.15e-14
+    Diode mixer (12 conductance harmonics):
+    .pac: 2.30e-15
+    .pnoise: 8.29e-16
+    .pxf: 2.41e-15
+    2-port .psp: 3.00e-15
+    1-tone hb: 2.80e-14
+    Upstream 400-dim cap verification: at N = 145 (140-stage ladder), unmodified pre-master-48 exits .pac with "conversion matrix too large", while KLU solves all 11 sidebands (N_tot = 1,595) cleanly.
+    Exact .pxf reciprocity verification (fixed-output adjoint transfer from input sideband f_out + k*f_0 to fixed output f_out):
+    PXF(1M).xf vs PAC(1M).out: 1.18e-16
+    PXF(1M).xf_usb1 vs PAC(11M).out_lsb1: 3.50e-16
+    PXF(1M).xf_lsb1 vs conj(PAC(9M).out_lsb1): 3.48e-14
+    PXF(1M).xf_usb2 vs PAC(21M).out_lsb2: 4.65e-15
+    Two-tone QPSS-HB / QPAC / QPXF: identical output to unmodified pre-master-48.
+    Large-circuit scaling:
+    90-node ladder (N_tot = 1,222): 0.01 s, 0.000e+00 vs .ac/.noise
+    100-node nonlinear 1-tone HB (N_tot ~ 1,339): |F| = 5.60e-12, 0.02 s
+    25-T SKY130A MDAC OTA (N_tot ~ 1,000): 0.000e+00 vs .ac, 1.51e-6 vs .noise
+    200 MHz CMOS SC-CMFB SKY130A OTA (13 sidebands folded): ~1.0 s
+    Build & cleanliness: dcpss.c compiles with zero warnings under Apple Clang and passes git diff --check pre-master-48.
