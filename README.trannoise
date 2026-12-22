@@ -1,0 +1,79 @@
+ Zhishuai Zhang wants to merge 1 commit from /u/tokenzhang/ngspice/ to pre-master-48, 3 hours ago
+Summary
+
+Adds native, bias-dependent device-level transient noise directly to .tran / tran. When noisefmax is omitted (or <= 0), no noise state is allocated and no random currents are injected (only lightweight null-pointer guards remain in DCtran/CKTload); existing .tran decks in the tested regression suites continue to pass unchanged.
+Syntax
+
+.tran tstep tstop [tstart [tmax]] [uic] [noisefmax=<Hz>] [noisefmin=<Hz>] [noiseseed=<int>] [noisescale=<val>] [noiseosr=<int>] [noiseflicker=0|1]
+
+Architecture & Scope Boundaries
+
+    Reuses DEVnoise (NevalSrc, NevalSrc2, NevalSrcInstanceTemp) and OSDInoise (load_noise) via a new DOING_TRANNOISE analysis flag at each accepted noise grid crossing t_m = m * dt_n, dt_n = 1 / (2 * osr * fmax).
+    Explicit typed recording APIs (trannoise_dev.h / trannoise_dev.c):
+    trannoise_record_white: thermal/shot white noise merged per unordered node pair with C0 piecewise-linear interpolation (A_w = sqrt(S_w / (2 * dt_n))), frozen across Newton iterations and step rejections; deterministic counter-based SplitMix64 + Box-Muller PRNG.
+    trannoise_record_flicker: per-source multi-pole Ornstein-Uhlenbeck (AR(1)) IIR filter banks (2.5 poles/decade, Keshner/Saletti weights, high-frequency tail compensation, stationary initialization) supporting 1/f^alpha.
+    trannoise_record_correlated: static real 2x2 Cholesky correlation (rho = cos(phi21)). Generic NevalSrc2 callers are scoped to static real correlation and emit a one-time warning if sin(phi21) != 0 (arbitrary complex cross-spectra require an explicit causal/HPF hook).
+    trannoise_record_hpf_correlated & trannoise_record_f2: discrete centered-difference quadrature high-pass path (+j * tau * sin(omega * dt) / dt, with optional 1-pole LPF and drain coupling qdrat stamping i1 - qdrat*i2 on (n1, n2) and +i2 on (n3, n4)), validated within the configured fmax and noiseosr band (not unconditionally exact near Nyquist).
+    Explicit device hooks in b4noi.c, b4v7noi.c, hsm2noi.c (including Qdrat and coign=1), hsmhvnoi.c, hsmhv2noi.c, soi3nois.c, dionoise.c, and vbicnoise.c.
+    Strict N_GAIN fallback (trannoise_classify_ngain_pair): maps node pairs on every probe (supporting late-activating devices) and classifies unknown N_GAIN slots via 2-frequency probing (1 Hz vs 100 Hz) strictly into WHITE (finite flat within 1%), FLICKER (strictly finite positive falling floor < s2 < 0.99*s1), or SKIP (rising including mild >1% rise, zero/underflow, NaN/Inf — skipped with a one-time warning rather than fabricated as 1/f).
+    Deterministic OSDI support: stream keys use an ASLR-independent FNV-1a 64-bit hash of descr->name + gen_inst->GENname, with probe frequency bounded by max(fmax, 1 MHz).
+
+Validated Model Coverage
+
+Quantitatively verified against .noise, .pnoise cyclo, and analytical theory on:
+
+    RES (thermal + 1/f^alpha)
+    DIO (thermal + shot + flicker)
+    BSIM4 (tnoimod=0, 1, 2 including high-Zg correlated gate-drain resonance peak)
+    HiSIM2 (level=68, including coign=1 resonant gate and pure grounded-gate Qdrat isolation)
+    HiSIMHV1 (level=73)
+    SOI3 (level=60)
+    A 25-transistor SKY130A MDAC OTA
+    A self-compiled OSDI v0.3 test module (thermal + 1/f^1.2)
+
+Note: other built-in models use the intercepted NevalSrc* + classified N_GAIN path and have not yet been individually benchmarked.
+Verification Results
+
+    N_GAIN classifier unit test (17 cases: flat, falling, steep/mild rising, zero/underflow/negative, NaN/Inf): 17/17 PASS.
+    RC thermal noise (1 kOhm, 1 nF): Welch PSD -0.05 dB (+0.04 dB flat, -0.07 dB rolloff), sqrt(kT/C) RMS -1.01%, same-seed diff 0.000e+00 V, noisescale=0 exact 0.000e+00 V.
+    Biased resistor 1/f^alpha vs .noise: alpha=1.0 -0.05 to -0.03 dB; alpha=1.5 -0.15 to -0.03 dB.
+    BSIM4 CS amp (tnoimod=0, 1, 2): flicker +0.04 dB, thermal -0.01 to +0.08 dB; high-Zg RF tnoiMod=2 correlated peak (+2.57 dB above tnoiMod=0): -0.03 dB vs .noise(tnoiMod=2) (+2.17 dB separated from tnoiMod=0).
+    HiSIM2 (level=68): thermal +0.07 dB, flicker +0.18 dB; coign=1 resonant gate peak (+5.85 dB above coign=0): +0.18 dB; grounded-gate pure Qdrat (Xgs=0, +3.35 dB above coign=0): -0.22 dB.
+    SOI3 (level=60): thermal +0.02 dB, flicker +0.32 dB; HiSIMHV1 (level=73): thermal +0.06 dB, flicker +0.13 dB.
+    Self-compiled OSDI v0.3 module (thermal + 1/f^1.2): 1/f^1.2 +0.22 dB, mid +0.04 dB, thermal -0.04 dB; cross-process ASLR determinism (seed=42 across two OS processes) 0.000e+00 V.
+    Late-activating N_GAIN source (0 A at t=0 -> ON at t > 0.5 ms): ON-window 1/f +0.36 dB, thermal +0.09 dB.
+    25-transistor SKY130A MDAC OTA (noisefmax=500MHz): -0.01 dB (10–50 MHz), -0.14 dB (50–200 MHz), -0.15 dB (200–450 MHz).
+    Time-varying / cyclostationary checks: BSIM4 SC track-and-hold HOLD RMS 68.68 uVrms vs exact sqrt(kT/C) = 64.37 uVrms (+6.7%); 10 MHz clocked BSIM4 mixer TranNoise vs .pnoise cyclo +0.01 dB (4.743 vs 4.739 nV/rtHz, -2.45 dB from static DC); 10 MHz diode mixer TranNoise vs .pnoise cyclo -0.35 dB.
+    Build & upstream regressions: all added/modified files compile with zero warnings under Apple Clang and pass git diff --check pre-master-48. tests/bsim4 (2/2), tests/regression/misc (15/15), and tests/osdi (19/19) pass. In tests/hisimhv2, noise1 and noise2 both MATCH in nmos and pmos (the pmos dcSw_Ig1_vb2 variant m FAIL line in the QA log reproduces identically on unmodified pre-master-48 9727c7c on this macOS build).
+
+Commit 	Date 	 
+[c802aa] (feat/device-trannoise) by TokenZhang TokenZhang
+
+tran: add device-level transient noise (thermal, shot, 1/f, correlated, OSDI)
+
+Add native bias-dependent device-level transient noise to DCtran via optional
+.tran/tran parameters (noisefmax, noisefmin, noiseseed, noisescale, noiseosr,
+noiseflicker; inactive unless noisefmax > 0).
+
+- Engine (trannoise_dev.h / trannoise_dev.c):
+* Counter-based SplitMix64 + Box-Muller deterministic PRNG with C^0
+piecewise-linear grid interpolation, frozen across Newton iterations and
+step rejections.
+* Explicit typed recording APIs: white (thermal/shot merged per node pair),
+1/f^alpha flicker (multi-pole Ornstein-Uhlenbeck IIR filter bank with
+high-frequency tail compensation), static real 2x2 Cholesky correlated
+white pairs (NevalSrc2), quadrature high-pass correlated pairs with drain
+Qdrat coupling (BSIM4/BSIM4v7 tnoiMod=2 and HiSIM2 coign=1), and pure f^2.
+* Per-probe N_GAIN node-pair mapping (supports late-activating devices) and
+strict 2-frequency classification (trannoise_classify_ngain_pair): only
+flat finite positive spectra map to white and strictly falling finite
+positive spectra (floor < s2 < 0.99*s1) map to 1/f; rising, zero/underflow,
+and NaN/Inf slots are skipped with a one-time warning rather than faked as 1/f.
+- Device & OSDI integration:
+* Intercepts NevalSrc / NevalSrc2 / NevalSrcInstanceTemp and OSDInoise under
+DOING_TRANNOISE (generic NevalSrc2 warns once if sin(phi21) != 0).
+* Explicit typed hooks in b4noi.c, b4v7noi.c, hsm2noi.c (including Qdrat),
+hsmhvnoi.c, hsmhv2noi.c, soi3nois.c, dionoise.c, and vbicnoise.c.
+* Deterministic ASLR-independent OSDI stream keys (FNV-1a hash of model and
+instance names) and safe fmax-bounded 3-point noise decomposition.
+	2026-12-20 11:
