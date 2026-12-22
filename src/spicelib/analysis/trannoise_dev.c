@@ -50,6 +50,10 @@
 #include "ngspice/const.h"
 #include "ngspice/fteext.h"
 #include "ngspice/trannoise_dev.h"
+#ifdef XSPICE
+#include "ngspice/mif.h"
+#include "ngspice/mifproto.h"
+#endif
 
 #include <math.h>
 #include <stdint.h>
@@ -59,6 +63,11 @@
 #define TN_FREF_HZ         1.0
 #define TN_FPROBE2_HZ      100.0
 #define TN_PSD_FLOOR       1.0e-36
+/* Smallest 1 Hz PSD at which an N_GAIN slot is classified. The result is kept
+ * for the whole run, and the 100 Hz probe of a 1/f^alpha source (alpha < 2) is
+ * up to 1e4 times smaller: a device that is still off has to stay UNKNOWN,
+ * otherwise it would be skipped forever, even after it has been turned on. */
+#define TN_PSD_CLASSIFY    (1.0e4 * TN_PSD_FLOOR)
 #define TN_PAIR_EMPTY      UINT64_MAX
 
 int
@@ -812,6 +821,11 @@ tn_run_devnoise_pass(CKTcircuit *ckt, struct trannoise_ctx *ctx,
     JOB    *old_job;
     int     old_anal;
     int     i;
+#ifdef XSPICE
+    /* MIFnoise() overwrites the analysis state used by all code models */
+    Mif_Boolean_t mif_init = g_mif_info.circuit.anal_init;
+    Mif_Analysis_t mif_type = g_mif_info.circuit.anal_type;
+#endif
 
     memset(&nj, 0, sizeof(nj));
     nj.NstartFreq = -1.0;       /* skip clearing OUTNOIZ/INNOIZ on every step */
@@ -850,6 +864,10 @@ tn_run_devnoise_pass(CKTcircuit *ckt, struct trannoise_ctx *ctx,
     ctx->probe_suppress_white = 0;
     ckt->CKTcurJob = old_job;
     ckt->CKTcurrentAnalysis = old_anal;
+#ifdef XSPICE
+    g_mif_info.circuit.anal_init = mif_init;
+    g_mif_info.circuit.anal_type = mif_type;
+#endif
 }
 
 static void
@@ -887,9 +905,14 @@ tn_probe_all_devices(CKTcircuit *ckt, struct trannoise_ctx *ctx)
         int r;
         for (r = 0; r < ctx->n_ngains; r++) {
             int start = ctx->ngains[r].out_start;
-            int end = (r + 1 < ctx->n_ngains) ? ctx->ngains[r + 1].out_start : ctx->n_slots;
-            if (end <= start)
-                end = ctx->n_slots;
+            int end = ctx->n_slots;
+            int q;
+            /* several N_GAIN calls may share one start (XSPICE white + flicker) */
+            for (q = r + 1; q < ctx->n_ngains; q++)
+                if (ctx->ngains[q].out_start > start) {
+                    end = ctx->ngains[q].out_start;
+                    break;
+                }
             for (g = start; g < end && g < ctx->n_slots; g++) {
                 if (ctx->slot_n1[g] == 0 && ctx->slot_n2[g] == 0) {
                     ctx->slot_n1[g] = ctx->ngains[r].n1;
@@ -907,7 +930,7 @@ tn_probe_all_devices(CKTcircuit *ckt, struct trannoise_ctx *ctx)
         if (ctx->is_total[g])
             continue;
         s1 = ctx->out_vec[g];
-        if (!(s1 > TN_PSD_FLOOR) || !isfinite(s1))
+        if (!(s1 > TN_PSD_CLASSIFY) || !isfinite(s1))
             continue;
         if (ctx->slot_kind[g] == TN_SLOT_UNKNOWN)
             need_classify = 1;
@@ -926,7 +949,7 @@ tn_probe_all_devices(CKTcircuit *ckt, struct trannoise_ctx *ctx)
             if (ctx->is_total[g] || ctx->slot_kind[g] != TN_SLOT_UNKNOWN)
                 continue;
             s1 = ctx->out_vec[g];
-            if (!(s1 > TN_PSD_FLOOR) || !isfinite(s1))
+            if (!(s1 > TN_PSD_CLASSIFY) || !isfinite(s1))
                 continue;
             s2 = ctx->out_vec_p2[g];
             kind = trannoise_classify_ngain_pair(s1, s2);
@@ -1098,6 +1121,10 @@ trannoise_init(CKTcircuit *ckt, TRANan *job)
     int     old_anal;
     int     i, g, osr;
     double  fmin, fmax, dt;
+#ifdef XSPICE
+    Mif_Boolean_t mif_init = g_mif_info.circuit.anal_init;
+    Mif_Analysis_t mif_type = g_mif_info.circuit.anal_type;
+#endif
 
     if (!ckt || !job || job->TRANnoiseFmax <= 0.0)
         return OK;
@@ -1160,6 +1187,10 @@ trannoise_init(CKTcircuit *ckt, TRANan *job)
 
     ckt->CKTcurJob = old_job;
     ckt->CKTcurrentAnalysis = old_anal;
+#ifdef XSPICE
+    g_mif_info.circuit.anal_init = mif_init;
+    g_mif_info.circuit.anal_type = mif_type;
+#endif
 
     ctx->n_slots = data.numPlots;
     if (ctx->n_slots > 0) {
@@ -1189,6 +1220,9 @@ trannoise_init(CKTcircuit *ckt, TRANan *job)
                 size_t lp = strlen(prev);
                 if (lc > 0 && lc < lp && strncmp(cur, prev, lc) == 0 &&
                     (prev[lc] == '.' || prev[lc] == '_')) {
+                    ctx->is_total[g] = 1;
+                } else if (lc > 6 && strcmp(cur + lc - 6, "_total") == 0) {
+                    /* XSPICE declarative groups: _nv_total, _nc_total */
                     ctx->is_total[g] = 1;
                 }
             }
