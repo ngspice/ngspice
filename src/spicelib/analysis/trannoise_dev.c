@@ -1133,6 +1133,14 @@ tn_advance_one_grid(struct trannoise_ctx *ctx, uint64_t next_idx)
 /* ---------- Public API ---------- */
 
 int
+trannoise_requested(JOB *job)
+{
+    return job && job->JOBname &&
+        strcmp(job->JOBname, "Transient Analysis") == 0 &&
+        ((TRANan *) job)->TRANnoiseFmax > 0.0;
+}
+
+int
 trannoise_init(CKTcircuit *ckt, TRANan *job)
 {
     struct trannoise_ctx *ctx;

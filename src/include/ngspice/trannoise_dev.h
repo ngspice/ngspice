@@ -15,6 +15,10 @@
 
 struct trannoise_ctx;
 
+/* True if job is a transient analysis with device noise (noisefmax > 0). For use
+ * in device setup, where nodes may be needed for noise sources only. */
+int  trannoise_requested(JOB *job);
+
 /* Lifecycle hooks called from DCtran / CKTdestroy */
 int  trannoise_init(CKTcircuit *ckt, TRANan *job);
 void trannoise_free(CKTcircuit *ckt);

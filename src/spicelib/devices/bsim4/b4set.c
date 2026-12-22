@@ -30,6 +30,7 @@ standard can be found at: http://www.si2.org/cmc
 #include "bsim4def.h"
 #include "ngspice/const.h"
 #include "ngspice/sperror.h"
+#include "ngspice/trannoise_dev.h"
 #include "ngspice/suffix.h"
 
 #ifdef USE_OMP
@@ -66,7 +67,7 @@ BSIM4instance **InstArray;
 
     /* Search for a noise analysis request */
     for (job = ((TSKtask *)ft_curckt->ci_curTask)->jobs;job;job = job->JOBnextJob) {
-        if(strcmp(job->JOBname,"Noise Analysis")==0) {
+        if (strcmp(job->JOBname, "Noise Analysis") == 0 || trannoise_requested(job)) {
             noiseAnalGiven = 1;
             break;
         }
