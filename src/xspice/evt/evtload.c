@@ -57,11 +57,6 @@ static void EVTcreate_state(
     CKTcircuit  *ckt,
     int         inst_index);
 
-static void EVTadd_msg(
-    CKTcircuit  *ckt,
-    int         port_index,
-    char        *msg_text);
-
 static Evt_Output_Event_t *EVTget_output_event(
     CKTcircuit      *ckt,
     Mif_Port_Data_t *port);
@@ -281,9 +276,11 @@ int EVTload_with_event(
             if(port->is_null)
                 continue;
 
+#if 0
             /* Process the message if any */
             if(port->msg)
                 EVTadd_msg(ckt, port->evt_data.port_index, port->msg);
+#endif
 
             /* If this is the initialization pass, process the load factor */
             if(! inst->initialized) {
@@ -427,8 +424,7 @@ static Evt_Output_Event_t *EVTget_output_event(
     return event;
 }
 
-
-
+#if 0 // Usused, perhaps the supporting data structures should be removed.
 /*
 EVTadd_msg
 
@@ -488,7 +484,7 @@ static void EVTadd_msg(
     }
 
 }
-
+#endif
 
 /* This is a code-model library function.  Placed here to use local
  * static functions.
