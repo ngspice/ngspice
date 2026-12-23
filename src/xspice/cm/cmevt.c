@@ -128,13 +128,15 @@ void cm_event_alloc(
         state_data->head[inst_index] = state;
     }
 
-    /* Create or enlarge the block and set the time */
-    if(num_tags == 1)
+    /* Create or enlarge the block and set the time. Always initialise. */
+
+    if (num_tags == 1) {
         state->block = tmalloc((size_t) state_data->total_size[inst_index]);
-    else
+    } else {
         state->block = trealloc(state->block,
                              (size_t) state_data->total_size[inst_index]);
-
+        memset(state->block + desc->offset, 0, bytes);
+    }
     state->step = g_mif_info.circuit.evt_step;
 }
 
