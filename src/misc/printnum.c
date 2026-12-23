@@ -35,13 +35,12 @@ static inline int get_num_width(double num)
 
 
 
-/* This funtion writes num to buf. It can cause buffer overruns. The size of
- * buf is unknown, so cp_numdgt can be large enough to cause sprintf()
- * to write past the end of the array. */
+/* This funtion writes num to buf. It may truncate the number
+   if buf is too small. */
 void printnum(char *buf, double num)
 {
     int n = get_num_width(num);
-    (void) sprintf(buf, "%.*e", n, num);
+    (void) snprintf(buf, sizeof(buf), "%.*e", n, num);
 } /* end of function printnum */
 
 
