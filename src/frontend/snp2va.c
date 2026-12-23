@@ -1051,14 +1051,22 @@ int snp2va_convert(const char *snpfile, const char *vafile, const char *module,
     /* filter / intermediate assignments */
     for (c = 0; c < nchan; c++) {
         if (chMx[c]==0.0) continue;
-        if (ch_kind[c]!=2) {                        /* algebraic: only low-rank needs an intermediate */
+        if (ch_kind[c]!=2) { // algebraic: only low-rank needs an intermediate.
             if (!ch_lr[c]) continue;
             for (m=0;m<ch_r[c];m++) {
                 int first=1; fprintf(fo, "        g%d_%d = ", c, m);
-                for (j=0;j<N;j++){ double v=chV[c][j*ch_r[c]+m];
+                for (j=0;j<N;j++){
+                    double v=chV[c][j*ch_r[c]+m];
                     if (fabs(v)>1e-30){ term_sep(fo,&first);
-                        if (ch_kind[c]==0) fprintf(fo,"(%.12g)*V(p%d,ref)",v,j+1); else fprintf(fo,"(%.12g)*ddt(V(p%d,ref))",v,j+1); } }
-                if (first) fprintf(fo,"0.0"); fprintf(fo,";\n");
+                        if (ch_kind[c]==0)
+                            fprintf(fo,"(%.12g)*V(p%d,ref)",v,j+1);
+                        else
+                            fprintf(fo,"(%.12g)*ddt(V(p%d,ref))",v,j+1);
+                    }
+                }
+                if (first)
+                    fprintf(fo,"0.0");
+                fprintf(fo,";\n");
             }
             continue;
         }
@@ -1070,8 +1078,14 @@ int snp2va_convert(const char *snpfile, const char *vafile, const char *module,
             for (m=0;m<ch_r[c];m++){
                 int first=1; fprintf(fo,"        u%d_%d = ", c, m);
                 for (j=0;j<N;j++){ double v=chV[c][j*ch_r[c]+m];
-                    if (fabs(v)>1e-30){ term_sep(fo,&first); fprintf(fo,"(%.12g)*V(p%d,ref)",v,j+1); } }
-                if (first) fprintf(fo,"0.0"); fprintf(fo,";\n");
+                    if (fabs(v)>1e-30) {
+                        term_sep(fo,&first);
+                        fprintf(fo,"(%.12g)*V(p%d,ref)",v,j+1);
+                    }
+                }
+                if (first)
+                    fprintf(fo,"0.0");
+                fprintf(fo,";\n");
                 fprintf(fo,"        h%d_%d = laplace_nd(u%d_%d, ", c, m, c, m);
                 emit_filter(fo, P[kk], sc_kind[sc]); fprintf(fo,");\n");
             }
@@ -1095,7 +1109,9 @@ int snp2va_convert(const char *snpfile, const char *vafile, const char *module,
                         else                    fprintf(fo,"(%.12g)*w%d_%d",w,c,j); } }
             }
         }
-        if (first) fprintf(fo, "0.0"); fprintf(fo, ";\n");
+        if (first)
+            fprintf(fo, "0.0");
+        fprintf(fo, ";\n");
     }
     fprintf(fo, "    end\nendmodule\n");
     fclose(fo);

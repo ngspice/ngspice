@@ -202,9 +202,6 @@ void cm_seegen(ARGS)  /* structure holding parms,
         CALLBACK = cm_seegen_callback;
 
         if (have_scaled) {
-            int j;
-            double del = 1e12;
-
             cm_message_send("Use the scaling option\n");
 
             allpulses = STATIC_VAR(pulses) = (pulse_info_t *) malloc(ports * sizeof(pulse_info_t));

@@ -464,9 +464,9 @@ void cm_filesource(ARGS)   /* structure holding parms, inputs, outputs, etc.    
         while (!loc->state->atend) {
             char line[512];
             char *cp, *cpdel;
-            char *cp2;
             double t = 0, d = 0;
             int i;
+
             if (!fgets(line, sizeof(line), loc->state->fp)) {
                 loc->state->atend = 1;
                 break;
