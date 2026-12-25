@@ -1,6 +1,7 @@
 ngparse Licensing
 
 Copyright (c) 2026 Justin Fisher
+Copyright (c) C++ translation 2026 Holger Vogt
 All rights reserved.
 
 ngparse is licensed under the `Modified BSD' license -- the same license
