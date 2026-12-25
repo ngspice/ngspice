@@ -29,8 +29,7 @@ ngparse_cores=4 ngspice circuit.net
 
 PREREQUISITES
 -------------
-A Rust toolchain -- rustc and cargo, 1.70 or newer.  Built and tested with 1.85.0
-If you do not have Rust, either install your distribution's rust/cargo package or use rustup (https://rustup.rs).  Rust is needed only to BUILD; the result is a static library that is linked into ngspice
+A C++17 compiler, for example GCC 9 or Clang 9, or newer.  The parser is built by make and linked into ngspice as a static library.
 
 BUILD AND INSTALL NGSPICE
 -------------------------

@@ -50,7 +50,7 @@ if test "$1" = "d"; then
   echo "configuring for 64 bit debug"
   echo
 # executable with GUI
-  ../configure --with-wingui --enable-cider prefix="C:/Spice64d" CFLAGS="-g -m64 -O0 -Wall -Wno-unused-but-set-variable" LDFLAGS="-g -m64"
+  ../configure --with-wingui --enable-cider --enable-ngparse prefix="C:/Spice64d" CFLAGS="-g -m64 -O0 -Wall -Wno-unused-but-set-variable" LDFLAGS="-g -m64"
 # console executable
 #  ../configure --enable-cider prefix="C:/Spice64d" CFLAGS="-g -m64 -O0 -Wall -Wno-unused-but-set-variable" LDFLAGS="-g -m64"
 else
@@ -59,7 +59,7 @@ else
   echo "configuring for 64 bit release"
   echo
 # executable with GUI
-  ../configure --with-wingui --enable-cider prefix="C:/Spice64" CFLAGS="-m64 -O2" LDFLAGS="-m64 -s"
+  ../configure --with-wingui --enable-cider --enable-ngparse prefix="C:/Spice64" CFLAGS="-m64 -O2" LDFLAGS="-m64 -s"
 # console executable
 #  ../configure --with-wingui=no --enable-cider prefix="C:/Spice64" CFLAGS="-m64 -O2" LDFLAGS="-m64 -s"
 fi

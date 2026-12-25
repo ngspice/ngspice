@@ -116,6 +116,31 @@ bool ngparse_glue_enabled(bool comfile, bool intfile, const char *filename)
     return TRUE;
 }
 
+#ifdef _WIN32
+static const char *ngparse_glue_basename(const char *path)
+{
+    const char *base = path;
+    for (; *path; path++)
+        if (*path == '/' || *path == '\\' || *path == ':')
+            base = path + 1;
+    return base;
+}
+
+/* Copy of a path in UTF-8, as ngparse and fopen() want it.  The command line of
+ * a console program and the ...A functions deliver the ANSI code page. */
+static char *ngparse_glue_utf8(const char *path)
+{
+    wchar_t w[PATH_MAX];
+    char u[3 * PATH_MAX];
+
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, w, PATH_MAX) == 0 &&
+        MultiByteToWideChar(CP_ACP, 0, path, -1, w, PATH_MAX) > 0 &&
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof u, NULL, NULL) > 0)
+        return copy(u);
+    return copy(path);
+}
+#endif
+
 /* Resolve the real filesystem path of the file ngspice already opened: `fp` was
  * located via `sourcepath`/inputdir, whereas `filename` may be a bare relative
  * name that does NOT exist in the process cwd -- which is exactly the case when a
@@ -154,8 +179,23 @@ char *ngparse_glue_realpath(FILE *fp, const char *filename)
                 } else if (strncmp(p, "\\\\?\\", 4) == 0) {
                     p += 4;
                 }
+                /* A deck given on the command line is not opened itself: main.c
+                 * copies it into a temp file, which unlike on Linux still has a
+                 * name here.  Expanding that copy would resolve relative
+                 * .include/.lib paths against the temp folder, so use the
+                 * original.  A file found via sourcepath keeps its name. */
+                if (_stricmp(ngparse_glue_basename(p),
+                             ngparse_glue_basename(filename)) != 0) {
+                    char *name = ngparse_glue_utf8(filename);
+                    FILE *orig = fopen(name, "r");
+                    if (orig) {
+                        fclose(orig);
+                        return name;
+                    }
+                    tfree(name);
+                }
                 if (access(p, R_OK) == 0)
-                    return copy(p);
+                    return ngparse_glue_utf8(p);
             }
         }
     }

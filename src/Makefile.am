@@ -145,18 +145,23 @@ ngspice_LDADD += spicelib/devices/ndev/libndev.la
 endif
 
 if NGPARSE_WANTED
-# The ngparse Rust staticlib. Must come after libfte.la, which references it.
+# The ngparse library. Must come after libfte.la, which references it.
 ngspice_LDADD += @NGPARSE_LIBS@
-# Build (or refresh) libngparse.a as part of `make`, from the ngspice top
-# directory -- there is no separate cargo step.  It is a BUILT_SOURCES entry so
-# it is made before anything links against it; the phony prerequisite makes
-# cargo run on every build (cargo is incremental, so it is a fast no-op when
-# nothing changed), which also stops a stale .a from being silently linked.
+EXTRA_ngspice_DEPENDENCIES = @NGPARSE_LIB@
+# Build (or refresh) libngparse.la as part of `make`.  Its own makefile knows the
+# dependencies, so call it every time; without changes it does nothing.
 BUILT_SOURCES = @NGPARSE_LIB@
-@NGPARSE_LIB@: ngparse-cargo-build
-ngparse-cargo-build:
-	cd @NGPARSE_DIR@ && @CARGO@ build --release
-.PHONY: ngparse-cargo-build
+@NGPARSE_LIB@: ngparse-force
+	@$(MKDIR_P) ngparse
+	@cd ngparse && $(MAKE) -f @NGPARSE_DIR@/parser/src_cpp_complete/ngparse.mk \
+	    NGPARSE_DIR="@NGPARSE_DIR@" CXX="$(CXX)" CXXFLAGS="$(CXXFLAGS)" \
+	    CPPFLAGS="$(CPPFLAGS)" \
+	    LIBTOOL="$(SHELL) $(abs_top_builddir)/libtool $(AM_LIBTOOLFLAGS)" \
+	    libngparse.la
+ngparse-force:
+.PHONY: ngparse-force
+clean-local:
+	rm -rf ngparse
 endif
 
 if NUMDEV_WANTED
@@ -532,6 +537,7 @@ libngspice_la_LIBADD += \
 if NGPARSE_WANTED
 # The shared library pulls in libfte.la too, so it needs ngparse as well.
 libngspice_la_LIBADD += @NGPARSE_LIBS@
+EXTRA_libngspice_la_DEPENDENCIES = @NGPARSE_LIB@
 endif
 
 if XSPICE_WANTED

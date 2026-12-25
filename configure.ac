@@ -147,8 +147,8 @@ AC_ARG_ENABLE([xspice],
 AC_ARG_ENABLE([osdi],
     [AS_HELP_STRING([--disable-osdi], [Disable OSDI integration])])
 
-# --enable-ngparse: use the ngparse Rust deck expander (opt-in at runtime with
-# the --ngparse flag).  Needs libngparse.a and ngparse.h from the ng_parse repo.
+# --enable-ngparse: use the ngparse deck expander (C++17), built from the
+# sources in the ng_parse tree.
 AC_ARG_ENABLE([ngparse],
     [AS_HELP_STRING([--enable-ngparse], [Enable the ngparse deck expander])])
 # Default: ng_parse ships inside the ngspice tree, so a plain --enable-ngparse
@@ -1224,7 +1224,7 @@ fi
 
 AM_CONDITIONAL([OSDI_WANTED], [test "x$enable_osdi" != xno])
 
-# ngparse: link the Rust staticlib and switch on the glue.
+# ngparse: build and link the static library and switch on the glue.
 if test "x$enable_ngparse" = xyes; then
     # Resolve --with-ngparse-dir to an absolute path.  It may be given absolute
     # OR relative to the source tree, and the build may be out-of-tree, so
@@ -1239,34 +1239,50 @@ if test "x$enable_ngparse" = xyes; then
             ;;
     esac
 
-    NGPARSE_LIB="$NGPARSE_DIR/target/release/libngparse.a"
-    # The staticlib is built by `make` (see src/Makefile.am), so it need NOT
-    # exist yet -- only the ngparse SOURCE and a Rust toolchain do.  This is what
-    # lets the whole thing build from the ngspice top directory with a plain
-    # `make`, no separate cargo step.
-    AC_CHECK_FILE([$NGPARSE_DIR/Cargo.toml], [],
-        [AC_MSG_ERROR([$NGPARSE_DIR/Cargo.toml not found.
+    # Built by `make` in the build tree (see src/Makefile.am).
+    NGPARSE_LIB="`pwd`/src/ngparse/libngparse.la"
+    AC_CHECK_FILE([$NGPARSE_DIR/parser/src_cpp_complete/ngparse.mk], [],
+        [AC_MSG_ERROR([$NGPARSE_DIR/parser/src_cpp_complete/ngparse.mk not found.
   --with-ngparse-dir should name the ng_parse checkout itself.])])
     AC_CHECK_FILE([$NGPARSE_DIR/include/ngparse.h], [],
         [AC_MSG_ERROR([$NGPARSE_DIR/include/ngparse.h not found.
   --with-ngparse-dir should name the ng_parse checkout itself.])])
-    AC_CHECK_PROG([CARGO], [cargo], [cargo])
-    if test "x$CARGO" = x; then
-        AC_MSG_ERROR([cargo (the Rust toolchain) is required to build ngparse.
-  Install rustc/cargo (>= 1.70; e.g. your distro package or https://rustup.rs),
-  or configure without --enable-ngparse.])
-    fi
-    AC_MSG_RESULT([ngparse deck expander included (built by make via cargo)])
+
+    # ngspice is linked by the C compiler, so name the C++ runtime explicitly.
+    case $host_os in
+        *darwin* | *freebsd* | *openbsd* )
+            ngparse_cxxlibs="-lc++ -lpthread -lm" ;;
+        * )
+            ngparse_cxxlibs="-lstdc++ -lpthread -lm" ;;
+    esac
+    AC_MSG_CHECKING([whether $CXX supports C++17 with <filesystem>])
+    AC_LANG_PUSH([C++])
+    ngparse_save_CXXFLAGS="$CXXFLAGS"
+    ngparse_save_LIBS="$LIBS"
+    CXXFLAGS="$CXXFLAGS -std=c++17"
+    LIBS="$ngparse_cxxlibs $LIBS"
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[
+#include <filesystem>
+#include <optional>
+#include <string_view>
+#include <thread>
+]], [[
+std::optional<std::string_view> s("x");
+std::thread([] {}).join();
+return std::filesystem::exists(std::filesystem::path(*s));
+]])],
+        [AC_MSG_RESULT([yes])],
+        [AC_MSG_RESULT([no])
+         AC_MSG_ERROR([ngparse needs a C++17 compiler (GCC >= 9 or Clang >= 9).
+  Set CXX, or configure without --enable-ngparse.])])
+    CXXFLAGS="$ngparse_save_CXXFLAGS"
+    LIBS="$ngparse_save_LIBS"
+    AC_LANG_POP([C++])
+
+    AC_MSG_RESULT([ngparse deck expander included])
     AC_DEFINE([USE_NGPARSE], [1], [Use the ngparse deck expander])
     NGPARSE_CFLAGS="-I$NGPARSE_DIR/include"
-    # The ngparse Rust staticlib pulls in the platform runtime.  -ldl is POSIX-only; on Windows (mingw) the Rust std lib instead needs the Win32
-    # import libraries below.
-    case $host_os in
-        *mingw* | *msys* | *cygwin* )
-            NGPARSE_LIBS="$NGPARSE_LIB -lpthread -lm -ladvapi32 -lbcrypt -lkernel32 -lntdll -luserenv -lws2_32 -ldbghelp -luser32 -lole32 -loleaut32 -lpsapi -lshell32" ;;
-        * )
-            NGPARSE_LIBS="$NGPARSE_LIB -lpthread -ldl -lm" ;;
-    esac
+    NGPARSE_LIBS="$NGPARSE_LIB $ngparse_cxxlibs"
     AC_SUBST([NGPARSE_CFLAGS])
     AC_SUBST([NGPARSE_LIBS])
     AC_SUBST([NGPARSE_DIR])
