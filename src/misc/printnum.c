@@ -36,11 +36,11 @@ static inline int get_num_width(double num)
 
 
 /* This funtion writes num to buf. It may truncate the number
-   if buf is too small. */
+   if buf is too small. Buffers must be at least BSIZE_SP bytes long.*/
 void printnum(char *buf, double num)
 {
     int n = get_num_width(num);
-    (void) snprintf(buf, sizeof(buf), "%.*e", n, num);
+    (void) snprintf(buf, BSIZE_SP, "%.*e", n, num);
 } /* end of function printnum */
 
 

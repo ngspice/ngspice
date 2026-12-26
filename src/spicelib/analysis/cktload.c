@@ -40,16 +40,6 @@ CKTload(CKTcircuit *ckt)
     int noncon;
 #endif /* STEPDEBUG */
 
-#ifdef XSPICE
-    /* gtri - begin - Put resistors to ground at all nodes */
-    /*   SMPmatrix  *matrix; maschmann : deleted , because unused */
-
-    double gshunt;
-    int num_nodes;
-
-    /* gtri - begin - Put resistors to ground at all nodes */
-#endif
-
     td0 = SPfrontEnd->IFseconds();
 
 #ifdef PER_DEVICE_STATS

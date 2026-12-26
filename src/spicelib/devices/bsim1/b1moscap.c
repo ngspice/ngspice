@@ -18,7 +18,7 @@ B1mosCap(
     double vgd,
     double vgs,
     double vgb,
-    double args[8],
+    double *args,
      /*
     double GateDrainOverlapCap,
     double GateSourceOverlapCap,

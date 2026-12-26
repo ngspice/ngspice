@@ -31,11 +31,11 @@ ngspice integration
 
 void
 SOI3cap(double vgB, double Phiplusvsb, double gammaB,
-           double paramargs[10],
-           double Bfargs[2], double alpha_args[5], double psi_st0args[5],
-           double vGTargs[5],
-           double psi_sLargs[5], double psi_s0args[5],
-           double ldargs[5],
+           double *paramargs,
+           double *Bfargs, double *alpha_args, double *psi_st0args,
+           double *vGTargs,
+           double *psi_sLargs, double *psi_s0args,
+           double *ldargs,
            double *Qg, double *Qb, double *Qd, double *QgB,
            double *cgfgf, double *cgfd, double *cgfs, double *cgfdeltaT,
 	   double *cgfgb, double *cbgf, double *cbd, double *cbs, 
@@ -404,8 +404,7 @@ anyway. */
 
 void
 SOI3capEval(CKTcircuit *ckt,
-            double Frontcapargs[6],
-            double Backcapargs[6],
+            double *Frontcapargs, double *Backcapargs,
             double cgfgf, double cgfd, double cgfs, double cgfdeltaT, double cgfgb,
             double cdgf, double cdd, double cds, double cddeltaT, double cdgb,
             double csgf, double csd, double css, double csdeltaT, double csgb,
