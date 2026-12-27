@@ -417,7 +417,7 @@ app_rl_readlines(void)
         }
 
 #if defined(SIGTTIN) && !defined(X_DISPLAY_MISSING)
-        if (cp_background) {
+        if (cp_background && dispdev->Input == X11_Input) {
             /* This process is running in the background, so reading from
              * the terminal will fail.  Instead, call the X11 input loop
              * directly.  It will process X11 events until terminal input
