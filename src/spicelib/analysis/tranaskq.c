@@ -38,6 +38,24 @@ TRANaskQuest(CKTcircuit *ckt, JOB *anal, int which,IFvalue *value)
             value->iValue = 0;
         }
         break;
+    case TRAN_NOISEFMAX:
+        value->rValue = job->TRANnoiseFmax;
+        break;
+    case TRAN_NOISEFMIN:
+        value->rValue = job->TRANnoiseFmin;
+        break;
+    case TRAN_NOISESEED:
+        value->iValue = job->TRANnoiseSeed;
+        break;
+    case TRAN_NOISESCALE:
+        value->rValue = job->TRANnoiseScaleGiven ? job->TRANnoiseScale : 1.0;
+        break;
+    case TRAN_NOISEOSR:
+        value->iValue = job->TRANnoiseOsr;
+        break;
+    case TRAN_NOISEFLICKER:
+        value->iValue = job->TRANnoiseFlickerGiven ? job->TRANnoiseFlicker : 1;
+        break;
 
 
     default:

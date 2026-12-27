@@ -26,6 +26,7 @@ Author: 1987 Gary W. Ng
 #include "ngspice/cktdefs.h"
 #include "ngspice/const.h"
 #include "ngspice/noisedef.h"
+#include "ngspice/trannoise_dev.h"
 
 #ifdef RFSPICE
 extern CMat* eyem;
@@ -40,6 +41,30 @@ extern CMat* iNoise;
 void
 NevalSrc(double* noise, double* lnNoise, CKTcircuit* ckt, int type, int node1, int node2, double param)
 {
+    if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
+        switch (type) {
+        case SHOTNOISE:
+            trannoise_record_white(ckt, node1, node2, 2.0 * CHARGE * fabs(param));
+            *noise = 0.0;
+            if (lnNoise)
+                *lnNoise = log(N_MINLOG);
+            break;
+        case THERMNOISE:
+            trannoise_record_white(ckt, node1, node2, 4.0 * CONSTboltz * ckt->CKTtemp * param);
+            *noise = 0.0;
+            if (lnNoise)
+                *lnNoise = log(N_MINLOG);
+            break;
+        case N_GAIN:
+            trannoise_record_ngain(ckt, node1, node2);
+            *noise = 1.0;
+            if (lnNoise)
+                *lnNoise = 0.0;
+            break;
+        }
+        return;
+    }
+
 #ifdef RFSPICE
     if (ckt->CKTcurrentAnalysis & DOING_SP)
     {
@@ -156,6 +181,36 @@ NevalSrc2(
     double realOut, imagOut, param_gain;
     double T0, T1, T2, T3;
 
+    if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
+        double rho = cos(phi21);
+        uint64_t ckey = trannoise_next_neval2_key(ckt);
+        trannoise_warn_neval2_quad(ckt, phi21);
+        switch (type) {
+        case SHOTNOISE:
+            trannoise_record_correlated(ckt, ckey,
+                                        node1, node2, 2.0 * CHARGE * fabs(param1),
+                                        node3, node4, 2.0 * CHARGE * fabs(param2),
+                                        rho);
+            *noise = 0.0;
+            if (lnNoise)
+                *lnNoise = log(N_MINLOG);
+            break;
+        case THERMNOISE:
+            trannoise_record_correlated(ckt, ckey,
+                                        node1, node2, 4.0 * CONSTboltz * ckt->CKTtemp * param1,
+                                        node3, node4, 4.0 * CONSTboltz * ckt->CKTtemp * param2,
+                                        rho);
+            *noise = 0.0;
+            if (lnNoise)
+                *lnNoise = log(N_MINLOG);
+            break;
+        case N_GAIN:
+            *noise = 0.0;
+            break;
+        }
+        return;
+    }
+
 #ifdef RFSPICE
     if (ckt->CKTcurrentAnalysis & DOING_SP)
     {
@@ -265,6 +320,30 @@ void
 NevalSrcInstanceTemp(double* noise, double* lnNoise, CKTcircuit* ckt, int type,
     int node1, int node2, double param, double param2)
 {
+    if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
+        switch (type) {
+        case SHOTNOISE:
+            trannoise_record_white(ckt, node1, node2, 2.0 * CHARGE * fabs(param));
+            *noise = 0.0;
+            if (lnNoise)
+                *lnNoise = log(N_MINLOG);
+            break;
+        case THERMNOISE:
+            trannoise_record_white(ckt, node1, node2,
+                                   4.0 * CONSTboltz * (ckt->CKTtemp + param2) * param);
+            *noise = 0.0;
+            if (lnNoise)
+                *lnNoise = log(N_MINLOG);
+            break;
+        case N_GAIN:
+            trannoise_record_ngain(ckt, node1, node2);
+            *noise = 1.0;
+            if (lnNoise)
+                *lnNoise = 0.0;
+            break;
+        }
+        return;
+    }
 
 #ifdef RFSPICE
     if (ckt->CKTcurrentAnalysis & DOING_SP)

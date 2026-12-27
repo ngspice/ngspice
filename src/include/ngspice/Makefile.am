@@ -121,6 +121,7 @@ noinst_HEADERS = \
 	swec.h		\
 	tfdefs.h	\
 	trandefs.h	\
+	trannoise_dev.h	\
 	trcvdefs.h	\
 	tskdefs.h	\
 	twodev.h	\

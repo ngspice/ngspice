@@ -14,6 +14,7 @@
 #include "ngspice/ngspice.h"
 #include "ngspice/noisedef.h"
 #include "ngspice/suffix.h"
+#include "ngspice/trannoise_dev.h"
 
 #include "osdi.h"
 #include "osdidefs.h"
@@ -70,6 +71,56 @@ int OSDInoise(int mode, int operation, GENmodel *inModel, CKTcircuit *ckt,
   const OsdiDescriptor *descr = entry->descriptor;
 
   if (descr->num_noise_src == 0) {
+    return OK;
+  }
+
+  if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
+    if (operation != N_CALC || mode != N_DENS)
+      return OK;
+    double *tn_hi = TMALLOC(double, descr->num_noise_src);
+    double *tn_lo = TMALLOC(double, descr->num_noise_src);
+    double *tn_p2 = TMALLOC(double, descr->num_noise_src);
+    if (!tn_hi || !tn_lo || !tn_p2) {
+      tfree(tn_hi); tfree(tn_lo); tfree(tn_p2);
+      return E_NOMEM;
+    }
+    double f_hi = trannoise_fmax(ckt);
+    if (f_hi < 1.0e6)
+      f_hi = 1.0e6;
+    for (gen_model = inModel; gen_model; gen_model = gen_model->GENnextModel) {
+      void *model = osdi_model_data(gen_model);
+      for (gen_inst = gen_model->GENinstances; gen_inst;
+           gen_inst = gen_inst->GENnextInstance) {
+        void *inst = osdi_instance_data(entry, gen_inst);
+        uint64_t inst_key = trannoise_hash_key2(descr->name, gen_inst->GENname, 0U);
+        int has_flicker = 0;
+        node_mapping =
+            (uint32_t *)(((char *)inst) + descr->node_mapping_offset);
+        descr->load_noise(inst, model, f_hi, tn_hi);
+        descr->load_noise(inst, model, 1.0, tn_lo);
+        for (i = 0; i < descr->num_noise_src; i++) {
+          tn_hi[i] = fabs(tn_hi[i]);
+          tn_lo[i] = fabs(tn_lo[i]);
+          tn_p2[i] = tn_hi[i];
+          if (tn_lo[i] > 1.01 * tn_hi[i] + 1.0e-36)
+            has_flicker = 1;
+        }
+        if (has_flicker) {
+          descr->load_noise(inst, model, 100.0, tn_p2);
+          for (i = 0; i < descr->num_noise_src; i++)
+            tn_p2[i] = fabs(tn_p2[i]);
+        }
+        for (i = 0; i < descr->num_noise_src; i++) {
+          src = descr->noise_sources[i];
+          node1 = node_mapping[src.nodes.node_1];
+          node2 = (src.nodes.node_2 == UINT32_MAX) ? 0 : node_mapping[src.nodes.node_2];
+          trannoise_osdi_record(ckt, inst_key,
+                                (int)i, (int)node1, (int)node2,
+                                1.0, tn_lo[i], 100.0, tn_p2[i], f_hi, tn_hi[i]);
+        }
+      }
+    }
+    tfree(tn_hi); tfree(tn_lo); tfree(tn_p2);
     return OK;
   }
 

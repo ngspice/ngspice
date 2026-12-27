@@ -14,6 +14,7 @@ Author: 1985 Thomas L. Quarles
 #include "ngspice/devdefs.h"
 #include "ngspice/ifsim.h"
 #include "ngspice/sperror.h"
+#include "ngspice/trannoise_dev.h"
 
 #ifdef XSPICE
 #include "ngspice/evtproto.h"
@@ -85,6 +86,7 @@ CKTdestroy(CKTcircuit *ckt)
 
     FREE(ckt->CKTrhs);
     FREE(ckt->CKTrhsOld);
+    trannoise_free(ckt);
     FREE(ckt->CKTrhsSpare);
     FREE(ckt->CKTrhsAccepted);
     FREE(ckt->CKTlsXk);        /* Enhancement-111 */
