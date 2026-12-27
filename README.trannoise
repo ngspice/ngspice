@@ -1,4 +1,5 @@
- Zhishuai Zhang wants to merge 1 commit from /u/tokenzhang/ngspice/ to pre-master-48, 3 hours ago
+Author:  Zhishuai Zhang
+
 Summary
 
 Adds native, bias-dependent device-level transient noise directly to .tran / tran. When noisefmax is omitted (or <= 0), no noise state is allocated and no random currents are injected (only lightweight null-pointer guards remain in DCtran/CKTload); existing .tran decks in the tested regression suites continue to pass unchanged.
