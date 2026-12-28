@@ -13,11 +13,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef HAVE_UNISTD_H
 #include <unistd.h>
+#endif
 ////new for windows///
 #ifdef _WIN32
 #include <io.h>       /* _get_osfhandle */
 #include <windows.h>  /* GetFinalPathNameByHandleA */
+#ifndef PATH_MAX      /* not defined by MSVC */
+#define PATH_MAX _MAX_PATH
+#endif
+#ifndef R_OK
+#define R_OK 4
+#endif
 #endif
 //// end new for windows///
 #include "ngparse.h"  /* the ngparse Rust ABI */
