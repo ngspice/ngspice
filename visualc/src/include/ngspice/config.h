@@ -11,6 +11,11 @@
 /* Define if you want PSS analysis */
 #define WITH_PSS /**/
 
+/* Define if you want ngparse (ngparse.lib is available for x64 only) */
+#ifdef _WIN64
+#define USE_NGPARSE 1 /**/
+#endif
+
 /* Name of package */
 #define PACKAGE "ngspice"
 
