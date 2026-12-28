@@ -10,6 +10,7 @@ Syntax
 Architecture & Scope Boundaries
 
     Reuses DEVnoise (NevalSrc, NevalSrc2, NevalSrcInstanceTemp) and OSDInoise (load_noise) via a new DOING_TRANNOISE analysis flag at each accepted noise grid crossing t_m = m * dt_n, dt_n = 1 / (2 * osr * fmax).
+    Periodic drives (mixers, detectors, switched circuits): because device noise strength is probed once per noise grid step dt_n, avoid choosing the grid rate 2 * noiseosr * noisefmax commensurate with a periodic drive frequency f_LO (stroboscopic aliasing of the bias phase). Set noisefmax above the highest significant LO harmonic, or increase noiseosr so the noise grid oversamples f_LO.
     Explicit typed recording APIs (trannoise_dev.h / trannoise_dev.c):
     trannoise_record_white: thermal/shot white noise merged per unordered node pair with C0 piecewise-linear interpolation (A_w = sqrt(S_w / (2 * dt_n))), frozen across Newton iterations and step rejections; deterministic counter-based SplitMix64 + Box-Muller PRNG.
     trannoise_record_flicker: per-source multi-pole Ornstein-Uhlenbeck (AR(1)) IIR filter banks (2.5 poles/decade, Keshner/Saletti weights, high-frequency tail compensation, stationary initialization) supporting 1/f^alpha.

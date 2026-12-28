@@ -35,6 +35,7 @@ JFETnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt, Ndata *d
     int i;
     double vgs, vds, vgst, alpha, beta;
     double dtemp;
+    double icd;
 
     /* define the names of the noise sources */
 
@@ -117,12 +118,16 @@ JFETnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt, Ndata *d
                             (2.0 / 3.0*beta*vgst*(1 + alpha + alpha*alpha) / (1 + alpha) * model->JFETgdsnoi), dtemp);
                     }
 
+                    icd = *(ckt->CKTstate0 + inst->JFETcd);
+                    if (ckt->CKTmode & MODETRAN)
+                        icd += *(ckt->CKTstate0 + inst->JFETcqgd);
+
                     NevalSrc(&noizDens[JFETFLNOIZ], NULL, ckt,
                         N_GAIN, inst->JFETdrainPrimeNode,
                         inst->JFETsourcePrimeNode, (double) 0.0);
                     noizDens[JFETFLNOIZ] *= inst->JFETm * model->JFETfNcoef *
                         exp(model->JFETfNexp *
-                            log(MAX(fabs(*(ckt->CKTstate0 + inst->JFETcd)), N_MINLOG))) /
+                            log(MAX(fabs(icd), N_MINLOG))) /
                         data->freq;
                     lnNdens[JFETFLNOIZ] =
                         log(MAX(noizDens[JFETFLNOIZ], N_MINLOG));

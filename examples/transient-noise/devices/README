@@ -45,3 +45,9 @@ What to expect: The transient spectra are averaged over 8 runs only. The values
 printed for the lowest frequency band, which has only few frequency points, may
 be off by up to ~1 dB, the others by about 0.4 dB. More seeds reduce the scatter.
 Each example needs a few seconds (tested with both FFTW3 and non-FFTW builds).
+
+Note on periodic drives (mixers, switched circuits, detectors):
+Device noise strength is evaluated once per noise grid step dt = 1/(2*noiseosr*noisefmax).
+Avoid choosing 2*noiseosr*noisefmax commensurate with a periodic drive frequency f_LO
+(stroboscopic aliasing of the operating point); set noisefmax above the highest
+significant LO harmonic, or increase noiseosr so the grid oversamples f_LO.

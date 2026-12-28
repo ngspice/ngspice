@@ -36,6 +36,7 @@ BJTnoise(int mode, int operation, GENmodel*genmodel, CKTcircuit *ckt,
     int i;
     double dtemp;
     double vrci, grci;
+    double ic, ib;
 
     /* define the names of the noise sources */
 
@@ -113,20 +114,28 @@ BJTnoise(int mode, int operation, GENmodel*genmodel, CKTcircuit *ckt,
                         ckt, THERMNOISE, inst->BJTemitPrimeNode, inst->BJTemitNode,
                         inst->BJTtemitterConduct * inst->BJTm, dtemp);
 
+                    ic = *(ckt->CKTstate0 + inst->BJTcc);
+                    ib = *(ckt->CKTstate0 + inst->BJTcb);
+                    if (ckt->CKTmode & MODETRAN) {
+                        ic += *(ckt->CKTstate0 + inst->BJTcqbc);
+                        ib -= *(ckt->CKTstate0 + inst->BJTcqbe)
+                            + *(ckt->CKTstate0 + inst->BJTcqbc);
+                    }
+
                     NevalSrc(&noizDens[BJTICNOIZ],&lnNdens[BJTICNOIZ],
                         ckt, SHOTNOISE, inst->BJTcolPrimeNode, inst->BJTemitPrimeNode,
-                        *(ckt->CKTstate0 + inst->BJTcc) * inst->BJTm);
+                        ic * inst->BJTm);
 
                     NevalSrc(&noizDens[BJTIBNOIZ],&lnNdens[BJTIBNOIZ],
                         ckt, SHOTNOISE, inst->BJTbasePrimeNode, inst->BJTemitPrimeNode,
-                        *(ckt->CKTstate0 + inst->BJTcb) * inst->BJTm);
+                        ib * inst->BJTm);
 
                     NevalSrc(&noizDens[BJTFLNOIZ], NULL, ckt,
                         N_GAIN, inst->BJTbasePrimeNode, inst->BJTemitPrimeNode,
                         (double) 0.0);
                     noizDens[BJTFLNOIZ] *= inst->BJTm * model->BJTfNcoef *
                         exp(model->BJTfNexp *
-                            log(MAX(fabs(*(ckt->CKTstate0 + inst->BJTcb)), N_MINLOG))) /
+                            log(MAX(fabs(ib), N_MINLOG))) /
                         data->freq;
                     lnNdens[BJTFLNOIZ] =
                         log(MAX(noizDens[BJTFLNOIZ], N_MINLOG));

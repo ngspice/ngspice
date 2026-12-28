@@ -34,6 +34,7 @@ MESnoise (int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt, Ndata *d
     double noizDens[MESNSRCS];
     double lnNdens[MESNSRCS];
     int i;
+    double icd;
 
     /* define the names of the noise sources */
 
@@ -91,12 +92,16 @@ MESnoise (int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt, Ndata *d
 				 inst->MESsourcePrimeNode,
                                  (2.0/3.0 * inst->MESm * fabs(*(ckt->CKTstate0 + inst->MESgm))));
 
+		    icd = *(ckt->CKTstate0 + inst->MEScd);
+		    if (ckt->CKTmode & MODETRAN)
+			icd += *(ckt->CKTstate0 + inst->MEScqgd);
+
 		    NevalSrc(&noizDens[MESFLNOIZ], NULL, ckt,
 				 N_GAIN,inst->MESdrainPrimeNode, inst->MESsourcePrimeNode,
 				 (double)0.0);
-		    noizDens[MESFLNOIZ] *= inst->MESm * model->MESfNcoef * 
+		    noizDens[MESFLNOIZ] *= inst->MESm * model->MESfNcoef *
 				 exp(model->MESfNexp *
-				 log(MAX(fabs(*(ckt->CKTstate0 + inst->MEScd)),N_MINLOG))) /
+				 log(MAX(fabs(icd),N_MINLOG))) /
 				 data->freq;
 		    lnNdens[MESFLNOIZ] = 
 				 log(MAX(noizDens[MESFLNOIZ],N_MINLOG));

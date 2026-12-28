@@ -37,6 +37,7 @@ DIOnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
     double lnNdens[DIONSRCS];
     int i;
     double dtemp;
+    double idio, idio_sw;
 
     /* define the names of the noise sources */
 
@@ -95,14 +96,18 @@ DIOnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
                         ckt, THERMNOISE, inst->DIOposPrimeNode, inst->DIOposNode,
                         inst->DIOtConductance, dtemp);
 
+                    idio = *(ckt->CKTstate0 + inst->DIOcurrent);
+                    if (ckt->CKTmode & MODETRAN)
+                        idio -= *(ckt->CKTstate0 + inst->DIOcapCurrent);
+
                     NevalSrc(&noizDens[DIOIDNOIZ],&lnNdens[DIOIDNOIZ],
                         ckt, SHOTNOISE, inst->DIOposPrimeNode, inst->DIOnegNode,
-                        *(ckt->CKTstate0 + inst->DIOcurrent));
+                        idio);
 
                     if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
                         double psd1 = model->DIOfNcoef *
                             exp(model->DIOfNexp *
-                                log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrent) / inst->DIOm), N_MINLOG))) *
+                                log(MAX(fabs(idio / inst->DIOm), N_MINLOG))) *
                             inst->DIOm;
                         trannoise_record_flicker(ckt, trannoise_hash_key(inst->DIOname, 1U),
                             inst->DIOposPrimeNode, inst->DIOnegNode, psd1, 1.0);
@@ -114,7 +119,7 @@ DIOnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
                             (double) 0.0);
                         noizDens[DIOFLNOIZ] *= model->DIOfNcoef *
                             exp(model->DIOfNexp *
-                                log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrent) / inst->DIOm), N_MINLOG))) /
+                                log(MAX(fabs(idio / inst->DIOm), N_MINLOG))) /
                             data->freq * inst->DIOm;
                         lnNdens[DIOFLNOIZ] =
                             log(MAX(noizDens[DIOFLNOIZ], N_MINLOG));
@@ -130,14 +135,18 @@ DIOnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
                             ckt, THERMNOISE, inst->DIOposSwPrimeNode, inst->DIOposNode,
                             inst->DIOtConductanceSW, dtemp);
 
+                        idio_sw = *(ckt->CKTstate0 + inst->DIOcurrentSW);
+                        if (ckt->CKTmode & MODETRAN)
+                            idio_sw -= *(ckt->CKTstate0 + inst->DIOcapCurrentSW);
+
                         NevalSrc(&noizDens[DIOIDSWNOIZ],&lnNdens[DIOIDSWNOIZ],
                             ckt, SHOTNOISE, inst->DIOposSwPrimeNode, inst->DIOnegNode,
-                            *(ckt->CKTstate0 + inst->DIOcurrentSW));
+                            idio_sw);
 
                         if (ckt->CKTcurrentAnalysis & DOING_TRANNOISE) {
                             double psd1sw = model->DIOfNcoef *
                                 exp(model->DIOfNexp *
-                                    log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrentSW) / inst->DIOm), N_MINLOG))) *
+                                    log(MAX(fabs(idio_sw / inst->DIOm), N_MINLOG))) *
                                 inst->DIOm;
                             trannoise_record_flicker(ckt, trannoise_hash_key(inst->DIOname, 2U),
                                 inst->DIOposSwPrimeNode, inst->DIOnegNode, psd1sw, 1.0);
@@ -149,7 +158,7 @@ DIOnoise(int mode, int operation, GENmodel *genmodel, CKTcircuit *ckt,
                                 (double) 0.0);
                             noizDens[DIOFLSWNOIZ] *= model->DIOfNcoef *
                                 exp(model->DIOfNexp *
-                                    log(MAX(fabs(*(ckt->CKTstate0 + inst->DIOcurrentSW) / inst->DIOm), N_MINLOG))) /
+                                    log(MAX(fabs(idio_sw / inst->DIOm), N_MINLOG))) /
                                 data->freq * inst->DIOm;
                             lnNdens[DIOFLSWNOIZ] =
                                 log(MAX(noizDens[DIOFLSWNOIZ], N_MINLOG));
