@@ -662,7 +662,7 @@ next1:
                         capd = diffcap + deplcap + here->DIOcmetal + here->DIOcpoly;
                         here->DIOcap = capd;
                         *(ckt->CKTstate0 + here->DIOcapChargeSW) =
-                                deplcapSW;
+                                deplchargeSW;
                         capdsw = deplcapSW;
                         here->DIOcapSW = capdsw;
                     }
