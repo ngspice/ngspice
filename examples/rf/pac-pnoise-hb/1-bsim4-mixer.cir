@@ -1,0 +1,75 @@
+BSIM4 active switched mixer: .pac, .pnoise, .pxf, .psp, and 1-tone hb
+*
+* Self-contained nonlinear MOSFET mixer (N_tot < 400) exercising all five
+* KLU-backed periodic solvers in dcpss.c. Runs on both dense and KLU builds
+* for direct parity comparison (expected agreement ~1e-14).
+
+.model nch nmos level=54 version=4.8.2 vth0=0.4 toxm=4e-9 u0=400
++ cgso=2e-10 cgdo=2e-10 tnoimod=0 fnoimod=0 kf=1e-24 af=1
+
+Vdd vdd 0 1.2
+Vlo lo 0 sin(0.65 0.35 10Meg)
+Rg lo g 100
+V1 p1 0 dc 0.2 ac 1 portnum 1 z0 50
+R1 p1 s 50
+M1 out g s 0 nch w=20u l=0.18u
+Rd vdd out 1k
+C1 out 0 2p
+Cac out p2 100p
+V2 p2 0 dc 0 portnum 2 z0 50
+
+.pac 10Meg 200n out 128 8 10 1e-5 dec 4 100k 5Meg 2
+.pnoise 10Meg 200n out 128 8 10 1e-5 out V1 dec 4 100k 5Meg
+.pxf 10Meg 200n out 128 8 10 1e-5 out dec 4 100k 5Meg 2
+.psp 10Meg 200n out 128 8 10 1e-5 dec 4 100k 5Meg 1
+
+.control
+run
+hb 10Meg 8
+
+* Ngspice executes dot-card analyses in reverse order: psp1, pxf2, pnoise3, pac4
+setplot pac4
+let pac_0  = mag(out)[0]
+let pac_u1 = mag(out_usb1)[0]
+let pac_l1 = mag(out_lsb1)[0]
+
+setplot pnoise3
+let pn_0 = onoise_spectrum[0]
+
+setplot pxf2
+let pxf_0  = mag(xf)[0]
+let pxf_u1 = mag(xf_usb1)[0]
+let pxf_l1 = mag(xf_lsb1)[0]
+
+setplot psp1
+let s21_0  = mag(S_2_1)[0]
+let s21_u1 = mag(S_2_1_usb1)[0]
+let s21_l1 = mag(S_2_1_lsb1)[0]
+
+setplot hb4
+let hb_dc = mag(v(out))[0]
+let hb_f1 = mag(v(out))[1]
+let hb_f2 = mag(v(out))[2]
+
+echo
+echo "=== BSIM4 active mixer summary (at f = 100 kHz, f_LO = 10 MHz) ==="
+echo "  .pac    |V(out)| sb0 / usb1 / lsb1 : $&pac4.pac_0 / $&pac4.pac_u1 / $&pac4.pac_l1"
+echo "  .pnoise onoise_spectrum (V/rtHz)   : $&pnoise3.pn_0"
+echo "  .pxf    |xf|     sb0 / usb1 / lsb1 : $&pxf2.pxf_0 / $&pxf2.pxf_u1 / $&pxf2.pxf_l1"
+echo "  .psp    |S21|    sb0 / usb1 / lsb1 : $&psp1.s21_0 / $&psp1.s21_u1 / $&psp1.s21_l1"
+echo "  hb      |V(out)| DC / 10M / 20M    : $&hb4.hb_dc / $&hb4.hb_f1 / $&hb4.hb_f2 V"
+
+if $?batchmode
+  quit
+else
+  set xbrushwidth=2
+  setplot pac4
+  plot db(out) db(out_usb1) db(out_lsb1) xlog title "BSIM4 mixer PAC sidebands (dB)"
+  setplot pnoise3
+  plot onoise_spectrum xlog ylog title "BSIM4 mixer PNoise (V/sqrt(Hz))"
+  setplot hb4
+  plot db(v(out)) arrowplot ylimit -160 10 title "BSIM4 mixer 1-tone HB spectrum (dB)"
+end
+.endc
+
+.end

@@ -1,0 +1,23 @@
+KLU sparse conversion-matrix examples for .pac, .pnoise, .pxf, .psp, and hb
+
+These standalone netlists require no external models and exercise the sparse
+KLU conversion-matrix solver in dcpss.c (compiled with --enable-klu --enable-pss).
+Each example runs in well under one second, prints numerical checks in batch
+mode (ngspice -b), and plots spectra in interactive mode.
+
+* 1-bsim4-mixer.cir
+  Nonlinear BSIM4 active switched mixer running .pac (5 sidebands), .pnoise,
+  .pxf (5 sidebands), 2-port .psp, and 1-tone hb. Small enough (N_tot < 400)
+  to run on both dense and KLU builds for direct numerical parity comparison.
+
+* 2-large-ladder-pac-pnoise.cir
+  140-stage RC ladder with M = 6 sidebands (N_tot ~ 1,872, exceeding the
+  previous 400-unknown dense cap where unmodified pre-master-48 aborts with
+  "conversion matrix too large"). Solves .pac and .pnoise with KLU and checks
+  both against .ac and .noise in the same deck.
+
+* 3-large-diode-hb.cir
+  100-stage nonlinear pumped diode-RC ladder in 1-tone hb with 8 harmonics
+  (N_tot = 1,768, exceeding the previous 900-unknown dense HB cap). Checks
+  the HB DC, fundamental, and second-harmonic amplitudes against transient
+  steady state.
