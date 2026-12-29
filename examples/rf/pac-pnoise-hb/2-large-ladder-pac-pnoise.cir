@@ -1,0 +1,77 @@
+140-stage RC ladder: .pac and .pnoise beyond the old 400-unknown dense cap
+*
+* With 144 circuit unknowns and M = 6 sidebands (13 total), the conversion
+* matrix dimension is N_tot = 1,872 (> 400 dense limit, where the dense solver
+* exits with "conversion matrix too large"). KLU solves both .pac and .pnoise
+* in milliseconds and matches .ac and .noise exactly.
+
+.subckt rc10 in out
+R0 in n1 100
+C0 n1 0 1p
+R1 n1 n2 100
+C1 n2 0 1p
+R2 n2 n3 100
+C2 n3 0 1p
+R3 n3 n4 100
+C3 n4 0 1p
+R4 n4 n5 100
+C4 n5 0 1p
+R5 n5 n6 100
+C5 n6 0 1p
+R6 n6 n7 100
+C6 n7 0 1p
+R7 n7 n8 100
+C7 n8 0 1p
+R8 n8 n9 100
+C8 n9 0 1p
+R9 n9 out 100
+C9 out 0 1p
+.ends
+
+Vlo lo 0 sin(0 1 10Meg)
+Rlo lo 0 1k
+Vin n0 0 dc 0 ac 1
+
+X0  n0   n10  rc10
+X1  n10  n20  rc10
+X2  n20  n30  rc10
+X3  n30  n40  rc10
+X4  n40  n50  rc10
+X5  n50  n60  rc10
+X6  n60  n70  rc10
+X7  n70  n80  rc10
+X8  n80  n90  rc10
+X9  n90  n100 rc10
+X10 n100 n110 rc10
+X11 n110 n120 rc10
+X12 n120 n130 rc10
+X13 n130 out  rc10
+
+.pac 10Meg 200n lo 32 7 10 1e-3 dec 5 100k 10Meg
+.pnoise 10Meg 200n lo 32 7 10 1e-3 out Vin dec 5 100k 10Meg
+
+.control
+* Run linear reference first (ac1, noise1/noise2), then dot-cards (pnoise2, pac3)
+ac dec 5 100k 10Meg
+noise v(out) Vin dec 5 100k 10Meg
+run
+
+setplot pac3
+let pac_err = vecmax(abs(mag(pac3.out) - mag(ac1.out)) / mag(ac1.out))
+let pn_err  = vecmax(abs(pnoise2.onoise_spectrum - noise1.onoise_spectrum) / noise1.onoise_spectrum)
+
+echo
+echo "=== 140-stage RC ladder (N_tot = 1,872 >> old 400 cap) ==="
+echo "  max |PAC - AC| / AC         : $&pac_err"
+echo "  max |PNOISE - NOISE| / NOISE: $&pn_err"
+
+if $?batchmode
+  quit
+else
+  set xbrushwidth=2
+  plot db(pac3.out) db(ac1.out) xlog title "140-stage ladder: PAC vs AC (dB)"
+  plot pnoise2.onoise_spectrum noise1.onoise_spectrum xlog ylog title "140-stage ladder: PNoise vs Noise (V/sqrt(Hz))"
+end
+.endc
+
+.end

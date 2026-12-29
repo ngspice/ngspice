@@ -1,0 +1,87 @@
+100-stage nonlinear diode-RC ladder: 1-tone HB beyond the old 900-unknown cap
+*
+* With 104 circuit unknowns and 8 harmonics (2*8+1 = 17), the HB Jacobian
+* dimension is N_tot = 1,768 (> 900 dense limit). KLU converges in milliseconds
+* and matches the steady-state transient Fourier components at the diode output.
+
+.model dmod d(is=1e-14 rs=20 cjo=0.5p)
+
+.subckt rc10 in out
+R0 in n1 50
+C0 n1 0 0.5p
+R1 n1 n2 50
+C1 n2 0 0.5p
+R2 n2 n3 50
+C2 n3 0 0.5p
+R3 n3 n4 50
+C3 n4 0 0.5p
+R4 n4 n5 50
+C4 n5 0 0.5p
+R5 n5 n6 50
+C5 n6 0 0.5p
+R6 n6 n7 50
+C6 n7 0 0.5p
+R7 n7 n8 50
+C7 n8 0 0.5p
+R8 n8 n9 50
+C8 n9 0 0.5p
+R9 n9 out 50
+C9 out 0 0.5p
+.ends
+
+Vlo n0 0 sin(0 0.8 10Meg)
+D0 n0 n1 dmod
+
+X0 n1  n11 rc10
+X1 n11 n21 rc10
+X2 n21 n31 rc10
+X3 n31 n41 rc10
+X4 n41 n51 rc10
+X5 n51 n61 rc10
+X6 n61 n71 rc10
+X7 n71 n81 rc10
+X8 n81 n91 rc10
+X9 n91 out rc10
+Rload out 0 1k
+
+.control
+hb 10Meg 8
+let hb_dc = mag(v(n1))[0]
+let hb_h1 = mag(v(n1))[1]
+let hb_h2 = mag(v(n1))[2]
+let hb_out_dc = mag(v(out))[0]
+set s_hb_dc = $&hb_dc
+set s_hb_h1 = $&hb_h1
+set s_hb_h2 = $&hb_h2
+set s_hb_out_dc = $&hb_out_dc
+
+* Independent check via transient steady state (exact DFT over 4 LO periods)
+tran 0.5n 2.4u 2.0u 0.5n
+linearize v(n1) v(out)
+let npts = length(time) - 1
+let ts = time[0,$&npts - 1]
+let vs = v(n1)[0,$&npts - 1]
+let vout_ss = v(out)[0,$&npts - 1]
+let w0 = 2 * pi * 10Meg
+let tr_dc = mean(vs)
+let tr_h1 = sqrt((2 * mean(vs * cos(w0 * ts)))^2 + (2 * mean(vs * sin(w0 * ts)))^2)
+let tr_h2 = sqrt((2 * mean(vs * cos(2 * w0 * ts)))^2 + (2 * mean(vs * sin(2 * w0 * ts)))^2)
+let tr_out_dc = mean(vout_ss)
+
+echo
+echo "=== 100-stage nonlinear diode ladder (1-tone HB, N_tot = 1,768 >> old 900 cap) ==="
+echo "  v(n1)  DC  : HB = $s_hb_dc V, tran = $&tr_dc V"
+echo "  v(n1)  10M : HB = $s_hb_h1 V, tran = $&tr_h1 V"
+echo "  v(n1)  20M : HB = $s_hb_h2 V, tran = $&tr_h2 V"
+echo "  v(out) DC  : HB = $s_hb_out_dc V, tran = $&tr_out_dc V"
+
+if $?batchmode
+  quit
+else
+  set xbrushwidth=2
+  setplot hb1
+  plot db(v(n1)) db(v(out)) arrowplot ylimit -120 0 title "100-stage diode ladder: 1-tone HB spectrum (dB)"
+end
+.endc
+
+.end
