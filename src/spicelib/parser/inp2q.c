@@ -108,9 +108,11 @@ void INP2Q(CKTcircuit *ckt, INPtables * tab, struct card *current, CKTnode *gnod
         thismodel->INPmodType != INPtypelook("NBJT") &&
         thismodel->INPmodType != INPtypelook("NBJT2") &&
 #endif
-        thismodel->INPmodType != INPtypelook("VBIC") &&
+#ifdef OSDI
         /* OSDI module, unless a card bound to another device kind */
-        !(is_osdi && INPosdiCardFits('q', thismodel->INPmodLine->line)))
+        !(is_osdi && INPosdiCardFits('q', thismodel->INPmodLine->line)) &&
+#endif
+        thismodel->INPmodType != INPtypelook("VBIC"))
     {
         LITERR("incorrect model type");
         return;

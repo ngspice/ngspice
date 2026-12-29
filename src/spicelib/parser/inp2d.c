@@ -24,7 +24,9 @@ void INP2D(CKTcircuit *ckt, INPtables * tab, struct card *current)
     const int max_i = 7;/* the maximum node count (OSDI modules) */
     CKTnode *node[7];
     int allowed_i = 3;  /* the node count of the model */
+#ifdef OSDI
     bool is_osdi = FALSE;
+#endif
     int error;          /* error code temporary */
     int numnodes;       /* flag indicating 4 or 5 nodes */
     GENinstance *fast;  /* pointer to the actual instance */
@@ -80,9 +82,11 @@ void INP2D(CKTcircuit *ckt, INPtables * tab, struct card *current)
     numnodes = i;
 
     if (thismodel != NULL) {
-        /* OSDI module, unless a card bound to another device kind */
-        if ((mytype != thismodel->INPmodType) &&
-            !(is_osdi && INPosdiCardFits('d', thismodel->INPmodLine->line))
+        if ((mytype != thismodel->INPmodType)
+#ifdef OSDI
+            /* OSDI module, unless a card bound to another device kind */
+            && !(is_osdi && INPosdiCardFits('d', thismodel->INPmodLine->line))
+#endif
 #ifdef CIDER
             && (thismodel->INPmodType != INPtypelook("NUMD"))
             && (thismodel->INPmodType != INPtypelook("NUMD2"))
