@@ -71,6 +71,11 @@ $VALGRIND --log-file=../../OpWien.vlog $NGSPICE -o ../../OpWien.log OpWien.sp
 $VALGRIND --log-file=../../MC_ring_ts.vlog $NGSPICE -o ../../MC_ring_ts.log MC_ring_ts.sp
 cd ../..
 
+cd examples/noise
+$VALGRIND --log-file=../../baker-252-gain.vlog $NGSPICE -o ../../baker-252-gain.log baker-252-gain.cir
+$VALGRIND --log-file=../../bjtnoise.vlog $NGSPICE -o ../../bjtnoise.log bjtnoise.cir
+cd ../..
+
 cd examples/pll
 $VALGRIND --log-file=../../pll-xspice.vlog $NGSPICE -o ../../pll-xspice.log pll-xspice.cir
 cd ../..
@@ -89,6 +94,8 @@ $VALGRIND --log-file=../../switch-oscillators_inc.vlog $NGSPICE -o ../../switch-
 cd ../..
 
 cd examples/transient-noise
+$VALGRIND --log-file=../../2-res-flicker.vlog $NGSPICE -o ../../2-res-flicker.log 2-res-flicker.cir
+$VALGRIND --log-file=../../7-xspice-gain.vlog $NGSPICE -o ../../7-xspice-gain.log 7-xspice-gain.cir
 $VALGRIND --log-file=../../noi-ring51-demo.vlog $NGSPICE -o ../../noi-ring51-demo.log noi-ring51-demo.cir
 $VALGRIND --log-file=../../noi-sc-tr.vlog $NGSPICE -o ../../noi-sc-tr.log noi-sc-tr.cir
 $VALGRIND --log-file=../../rts-1.vlog $NGSPICE -o ../../rts-1.log rts-1.cir
@@ -112,7 +119,6 @@ $VALGRIND --log-file=../../ro_17_4.vlog $NGSPICE -o ../../ro_17_4.log ro_17_4.ci
 $VALGRIND --log-file=../../3d_loop.vlog $NGSPICE -o ../../3d_loop.log 3d_loop.sp
 $VALGRIND --log-file=../../FFT_tests.vlog $NGSPICE -o ../../FFT_tests.log FFT_tests.cir
 $VALGRIND --log-file=../../agauss_test.vlog $NGSPICE -o ../../agauss_test.log agauss_test.cir
-$VALGRIND --log-file=../../bjtnoise.vlog $NGSPICE -o ../../bjtnoise.log bjtnoise.cir
 $VALGRIND --log-file=../../probe-i-dev.vlog $NGSPICE -o ../../probe-i-dev.log probe-i-dev.cir
 #$VALGRIND --log-file=../../Tschebyschef-LP.cir.vlog $NGSPICE -o ../../Tschebyschef-LP.cir.log Tschebyschef-LP.cir
 cd ../..
