@@ -1,0 +1,107 @@
+* diode level 1/3: option scale for area, pj, w, l, bug #945
+*
+* (exec-spice "ngspice -b %s" t)
+*
+* Level 3: effective area = area * scale^2, effective perimeter = pj * scale,
+* same result as with the equivalent w and l. The analyses are run twice, the
+* scaling must not accumulate.
+
+.option scale=1u
+.option gmin=1e-18
+.temp 25
+.option tnom=25
+
+.model d1 d level=1 is=1e-8 jsw=1e-12 cj=1e-3 cjsw=1e-10
+.model d3 d level=3 is=1e-8 jsw=1e-12 cj=1e-3 cjsw=1e-10
+.model d3m d level=3 is=1e-8 jsw=1e-12 cj=1e-3 cjsw=1e-10 area=100 pj=40
+
+* The diodes with suffix c are biased at 0 V, those with suffix i at 0.6 V
+vb b 0 dc 0.6
+
+* level 1, area/pj: not scaled
+v1c 1c 0 dc 0 ac 1
+d1c 1c 0 d1 area=100 pj=40
+v1i b 1i dc 0
+d1i 1i 0 d1 area=100 pj=40
+* level 3, area/pj
+v2c 2c 0 dc 0 ac 1
+d2c 2c 0 d3 area=100 pj=40
+v2i b 2i dc 0
+d2i 2i 0 d3 area=100 pj=40
+* level 3, w/l
+v3c 3c 0 dc 0 ac 1
+d3c 3c 0 d3 w=10 l=10
+v3i b 3i dc 0
+d3i 3i 0 d3 w=10 l=10
+* level 3, default area
+v4c 4c 0 dc 0 ac 1
+d4c 4c 0 d3
+v4i b 4i dc 0
+d4i 4i 0 d3
+* level 3, area/pj from the model card: not scaled
+v5c 5c 0 dc 0 ac 1
+d5c 5c 0 d3m
+v5i b 5i dc 0
+d5i 5i 0 d3m
+* level 3, area/pj with m
+v6c 6c 0 dc 0 ac 1
+d6c 6c 0 d3 area=100 pj=40 m=3
+v6i b 6i dc 0
+d6i 6i 0 d3 area=100 pj=40 m=3
+* reference current for area=1, pj=0
+vri b ri dc 0
+dri ri 0 d1
+
+.control
+
+* effective area and perimeter
+compose aeff values 100 1e-10 1e-10 1e-12 100 3e-10
+compose peff values 40 4e-5 4e-5 0 40 1.2e-4
+
+let cgold = aeff * 1e-3 + peff * 1e-10
+let igold = aeff + peff * 1e-4
+let fails = 0
+
+foreach pass 1 2
+  ac lin 1 1meg 1meg
+  let const.cres = vector(6)
+  let const.cres[0] = -imag(i(v1c))/(2*pi*1e6)
+  let const.cres[1] = -imag(i(v2c))/(2*pi*1e6)
+  let const.cres[2] = -imag(i(v3c))/(2*pi*1e6)
+  let const.cres[3] = -imag(i(v4c))/(2*pi*1e6)
+  let const.cres[4] = -imag(i(v5c))/(2*pi*1e6)
+  let const.cres[5] = -imag(i(v6c))/(2*pi*1e6)
+
+  op
+  let const.ires = vector(6)
+  let const.ires[0] = i(v1i)/i(vri)
+  let const.ires[1] = i(v2i)/i(vri)
+  let const.ires[2] = i(v3i)/i(vri)
+  let const.ires[3] = i(v4i)/i(vri)
+  let const.ires[4] = i(v5i)/i(vri)
+  let const.ires[5] = i(v6i)/i(vri)
+
+  let const.cerr = vecmax(abs(const.cres/const.cgold - 1))
+  let const.ierr = vecmax(abs(const.ires/const.igold - 1))
+  echo "Note: pass $pass cerr = $&const.cerr ierr = $&const.ierr"
+
+  if const.cerr > 1e-6
+    echo "ERROR: capacitance test failed in pass $pass"
+    let const.fails = const.fails + 1
+  end
+  if const.ierr > 1e-6
+    echo "ERROR: current test failed in pass $pass"
+    let const.fails = const.fails + 1
+  end
+end
+
+if const.fails eq 0
+  echo "INFO: success"
+  quit 0
+else
+  quit 1
+end
+
+.endc
+
+.end

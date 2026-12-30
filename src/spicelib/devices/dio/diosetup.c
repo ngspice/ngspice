@@ -26,6 +26,7 @@ DIOsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
     int error;
     CKTnode *tmp;
     double scale;
+    double area, pj;    /* effective (scaled) values */
 
     if (!cp_getvar("scale", CP_REAL, &scale, 0))
         scale = 1;
@@ -414,11 +415,22 @@ DIOsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
 
             here->DIOcmetal = 0.0;
             here->DIOcpoly = 0.0;
+            here->DIOareaScale = 1.0;
+            here->DIOpjScale = 1.0;
             if (model->DIOlevel == 3) {
                 double wm, lm, wp, lp;
                 if((here->DIOwGiven) && (here->DIOlGiven))  {
                     here->DIOarea = (here->DIOw+model->DIOmaskOffset) * (here->DIOl+model->DIOmaskOffset) * scale * scale;
                     here->DIOpj = (2 * (here->DIOw+model->DIOmaskOffset) + 2 * (here->DIOl+model->DIOmaskOffset)) * scale;
+                } else {
+                    /* Scale area and pj of the instance and the
+                       default area, but not values from the model card.
+                       DIOarea and DIOpj keep the unscaled input values, as
+                       setup is run again for each analysis. */
+                    if (here->DIOareaGiven || !model->DIOareaGiven)
+                        here->DIOareaScale = scale * scale;
+                    if (here->DIOpjGiven || !model->DIOpjGiven)
+                        here->DIOpjScale = scale;
                 }
                 if (here->DIOwidthMetalGiven)
                     wm = here->DIOwidthMetal;
@@ -448,11 +460,13 @@ DIOsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
                     "%s: area must be positive, using 1 instead", here->DIOname);
                 here->DIOarea = 1.0;
             }
-            here->DIOforwardKneeCurrent = model->DIOforwardKneeCurrent * here->DIOarea * here->DIOm;
-            here->DIOreverseKneeCurrent = model->DIOreverseKneeCurrent * here->DIOarea * here->DIOm;
-            here->DIOforwardSWKneeCurrent = model->DIOforwardSWKneeCurrent * here->DIOpj * here->DIOm;
-            here->DIOjunctionCap = model->DIOjunctionCap * here->DIOarea * here->DIOm;
-            here->DIOjunctionSWCap = model->DIOjunctionSWCap * here->DIOpj * here->DIOm;
+            area = here->DIOarea * here->DIOareaScale;
+            pj = here->DIOpj * here->DIOpjScale;
+            here->DIOforwardKneeCurrent = model->DIOforwardKneeCurrent * area * here->DIOm;
+            here->DIOreverseKneeCurrent = model->DIOreverseKneeCurrent * area * here->DIOm;
+            here->DIOforwardSWKneeCurrent = model->DIOforwardSWKneeCurrent * pj * here->DIOm;
+            here->DIOjunctionCap = model->DIOjunctionCap * area * here->DIOm;
+            here->DIOjunctionSWCap = model->DIOjunctionSWCap * pj * here->DIOm;
 
             here->DIOstate = *states;
             *states += DIOnumStates;

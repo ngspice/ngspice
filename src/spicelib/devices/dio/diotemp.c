@@ -35,6 +35,9 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
     double fact2,pbfact,arg,egfet,gmanew,gmaSWnew;
     double arg1_dT, arg2, arg2_dT;
     double lnTRatio, egfet_dT = 0.0, arg0, vte_dT, vts_dT, vtt_dT, vtr_dT;
+    /* effective (scaled) values */
+    double area = here->DIOarea * here->DIOareaScale;
+    double pj = here->DIOpj * here->DIOpjScale;
 
     vt = CONSTKoverQ * Temp;
     vte = model->DIOemissionCoeff * vt;
@@ -118,7 +121,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
                   - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vte*Temp);
         arg2 = model->DIOsaturationCurrentExp / model->DIOemissionCoeff * lnTRatio;
         arg2_dT = model->DIOsaturationCurrentExp / model->DIOemissionCoeff / Temp;
-        here->DIOtSatCur = model->DIOsatCur * here->DIOarea * here->DIOm * exp(arg1 + arg2);
+        here->DIOtSatCur = model->DIOsatCur * area * here->DIOm * exp(arg1 + arg2);
         here->DIOtSatCur_dT = here->DIOtSatCur * (arg1_dT + arg2_dT);
 
         arg1 = ((Temp / model->DIOnomTemp) - 1) * model->DIOactivationEnergy / vts;
@@ -126,7 +129,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
                   - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vts*Temp);
         arg2 = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff * lnTRatio;
         arg2_dT = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff / Temp;
-        here->DIOtSatSWCur = model->DIOsatSWCur * here->DIOpj * here->DIOm * exp(arg1 + arg2);
+        here->DIOtSatSWCur = model->DIOsatSWCur * pj * here->DIOm * exp(arg1 + arg2);
         here->DIOtSatSWCur_dT = here->DIOtSatSWCur * (arg1_dT + arg2_dT);
 
         arg1 = ((Temp/model->DIOnomTemp)-1) * model->DIOtunEGcorrectionFactor*model->DIOactivationEnergy / vtt;
@@ -134,10 +137,10 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
                   - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vtt*Temp));
         arg2 = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff * lnTRatio;
         arg2_dT = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff / Temp;
-        here->DIOtTunSatCur = model->DIOtunSatCur * here->DIOarea * here->DIOm * exp(arg1 + arg2);
+        here->DIOtTunSatCur = model->DIOtunSatCur * area * here->DIOm * exp(arg1 + arg2);
         here->DIOtTunSatCur_dT = here->DIOtTunSatCur * (arg1_dT + arg2_dT);
 
-        here->DIOtTunSatSWCur = model->DIOtunSatSWCur * here->DIOpj * here->DIOm * exp(arg1 + arg2);
+        here->DIOtTunSatSWCur = model->DIOtunSatSWCur * pj * here->DIOm * exp(arg1 + arg2);
         here->DIOtTunSatSWCur_dT = here->DIOtTunSatSWCur * (arg1_dT + arg2_dT);
 
         arg1 = ((Temp / model->DIOnomTemp) - 1) * model->DIOactivationEnergy / vtr;
@@ -145,7 +148,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
                   - model->DIOactivationEnergy*(Temp/model->DIOnomTemp -1)/(vtr*Temp);
         arg2 = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff * lnTRatio;
         arg2_dT = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff / Temp;
-        here->DIOtRecSatCur = model->DIOrecSatCur * here->DIOarea * here->DIOm * exp(arg1 + arg2);
+        here->DIOtRecSatCur = model->DIOrecSatCur * area * here->DIOm * exp(arg1 + arg2);
         here->DIOtRecSatCur_dT = here->DIOtRecSatCur * (arg1_dT + arg2_dT);
     } else {
         arg0 = egfet1 / (model->DIOemissionCoeff * vtnom);
@@ -153,7 +156,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
         arg1_dT = (egfet_dT * vte - egfet * vte_dT) / (vte*vte);
         arg2 = model->DIOsaturationCurrentExp / model->DIOemissionCoeff * lnTRatio;
         arg2_dT = model->DIOsaturationCurrentExp / model->DIOemissionCoeff / Temp;
-        here->DIOtSatCur = model->DIOsatCur * here->DIOarea * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtSatCur = model->DIOsatCur * area * here->DIOm * exp(arg0 - arg1 + arg2);
         here->DIOtSatCur_dT = here->DIOtSatCur * (-arg1_dT + arg2_dT);
 
         arg0 = egfet1 / (model->DIOswEmissionCoeff * vtnom);
@@ -161,7 +164,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
         arg1_dT = (egfet_dT * vts - egfet * vts_dT) / (vts*vts);
         arg2 = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff * lnTRatio;
         arg2_dT = model->DIOsaturationCurrentExp / model->DIOswEmissionCoeff / Temp;
-        here->DIOtSatSWCur = model->DIOsatSWCur * here->DIOpj * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtSatSWCur = model->DIOsatSWCur * pj * here->DIOm * exp(arg0 - arg1 + arg2);
         here->DIOtSatSWCur_dT = here->DIOtSatSWCur * (-arg1_dT + arg2_dT);
 
         arg0 = model->DIOtunEGcorrectionFactor * egfet1 / (model->DIOtunEmissionCoeff * vtnom);
@@ -169,10 +172,10 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
         arg1_dT = model->DIOtunEGcorrectionFactor * (egfet_dT * vtt - egfet * vtt_dT) / (vtt*vtt);
         arg2 = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff * lnTRatio;
         arg2_dT = model->DIOtunSaturationCurrentExp / model->DIOtunEmissionCoeff / Temp;
-        here->DIOtTunSatCur = model->DIOtunSatCur * here->DIOarea * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtTunSatCur = model->DIOtunSatCur * area * here->DIOm * exp(arg0 - arg1 + arg2);
         here->DIOtTunSatCur_dT = here->DIOtTunSatCur * (-arg1_dT + arg2_dT);
 
-        here->DIOtTunSatSWCur = model->DIOtunSatSWCur * here->DIOpj * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtTunSatSWCur = model->DIOtunSatSWCur * pj * here->DIOm * exp(arg0 - arg1 + arg2);
         here->DIOtTunSatSWCur_dT = here->DIOtTunSatSWCur * (-arg1_dT + arg2_dT);
 
         arg0 = egfet1 / (model->DIOrecEmissionCoeff * vtnom);
@@ -180,7 +183,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
         arg1_dT = (egfet_dT * vtr - egfet * vtr_dT) / (vtr*vtr);
         arg2 = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff * lnTRatio;
         arg2_dT = model->DIOsaturationCurrentExp / model->DIOrecEmissionCoeff / Temp;
-        here->DIOtRecSatCur = model->DIOrecSatCur * here->DIOarea * here->DIOm * exp(arg0 - arg1 + arg2);
+        here->DIOtRecSatCur = model->DIOrecSatCur * area * here->DIOm * exp(arg0 - arg1 + arg2);
         here->DIOtRecSatCur_dT = here->DIOtRecSatCur * (-arg1_dT + arg2_dT);
     }
 
@@ -217,7 +220,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
         } else {
             tBreakdownVoltage = model->DIObreakdownVoltage * (1 - model->DIOtcv * dt);
         }
-        cbv = model->DIObreakdownCurrent * here->DIOarea * here->DIOm;
+        cbv = model->DIObreakdownCurrent * area * here->DIOm;
         if (cbv < totalSatCur * tBreakdownVoltage/vt) {
 #ifdef TRACE
             cbv=totalSatCur * tBreakdownVoltage/vt;
@@ -252,20 +255,20 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
     here->DIOtTransitTime = model->DIOtransitTime * factor;
 
     /* Series resistance temperature adjust */
-    here->DIOtConductance = model->DIOconductance * here->DIOarea * here->DIOm;
+    here->DIOtConductance = model->DIOconductance * area * here->DIOm;
     if(model->DIOresistGiven && model->DIOresist!=0.0) {
         factor = 1.0 + (model->DIOresistTemp1) * dt
                  + (model->DIOresistTemp2 * dt * dt);
-        here->DIOtConductance = model->DIOconductance * here->DIOarea * here->DIOm / factor;
-        here->DIOtConductance_dT = -model->DIOconductance * here->DIOarea * here->DIOm *
+        here->DIOtConductance = model->DIOconductance * area * here->DIOm / factor;
+        here->DIOtConductance_dT = -model->DIOconductance * area * here->DIOm *
             (model->DIOresistTemp1 + model->DIOresistTemp2 * dt) / (factor*factor);
     }
-    here->DIOtConductanceSW = model->DIOconductanceSW * here->DIOpj * here->DIOm;
+    here->DIOtConductanceSW = model->DIOconductanceSW * pj * here->DIOm;
     if(model->DIOresistSWGiven && model->DIOresistSW!=0.0) {
         factor = 1.0 + (model->DIOresistTemp1) * dt
                  + (model->DIOresistTemp2 * dt * dt);
-        here->DIOtConductanceSW = model->DIOconductanceSW * here->DIOpj * here->DIOm / factor;
-        here->DIOtConductanceSW_dT = -model->DIOconductanceSW * here->DIOpj * here->DIOm *
+        here->DIOtConductanceSW = model->DIOconductanceSW * pj * here->DIOm / factor;
+        here->DIOtConductanceSW_dT = -model->DIOconductanceSW * pj * here->DIOm *
             (model->DIOresistTemp1 + model->DIOresistTemp2 * dt) / (factor*factor);
     }
 
@@ -278,7 +281,7 @@ void DIOtempUpdate(DIOmodel *inModel, DIOinstance *here, double Temp, CKTcircuit
 
     /* Scaled parameter for soft recovery model */
     if (DIOrevrec(here)) {
-        double qps = model->DIOqpscale / (here->DIOm * here->DIOarea);
+        double qps = model->DIOqpscale / (here->DIOm * area);
         here->DIOqpGainScaled = (1 - model->DIOsoftRevRecParam)
                               / (here->DIOtTransitTime * qps);
         here->DIOcurFactor = here->DIOtTransitTime / model->DIOsoftRevRecParam

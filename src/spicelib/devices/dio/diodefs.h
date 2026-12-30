@@ -149,6 +149,8 @@ typedef struct sDIOinstance {
     double DIOw;        /* width for the diode */
     double DIOl;        /* length for the diode */
     double DIOm;        /* multiplier for the diode */
+    double DIOareaScale; /* scale^2 if option scale applies to DIOarea, else 1 */
+    double DIOpjScale;   /* scale if option scale applies to DIOpj, else 1 */
     int    DIOthermal;  /* flag indicate self heating on */
 
     double DIOlengthMetal;   /* Length of metal capacitor (level=3) */
