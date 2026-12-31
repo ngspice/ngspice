@@ -420,8 +420,10 @@ DIOsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
             if (model->DIOlevel == 3) {
                 double wm, lm, wp, lp;
                 if((here->DIOwGiven) && (here->DIOlGiven))  {
-                    here->DIOarea = (here->DIOw+model->DIOmaskOffset) * (here->DIOl+model->DIOmaskOffset) * scale * scale;
-                    here->DIOpj = (2 * (here->DIOw+model->DIOmaskOffset) + 2 * (here->DIOl+model->DIOmaskOffset)) * scale;
+                    double weff = here->DIOw * scale + model->DIOmaskOffset;
+                    double leff = here->DIOl * scale + model->DIOmaskOffset;
+                    here->DIOarea = weff * leff;
+                    here->DIOpj = 2 * (weff + leff);
                 } else {
                     /* Scale area and pj of the instance and the
                        default area, but not values from the model card.
