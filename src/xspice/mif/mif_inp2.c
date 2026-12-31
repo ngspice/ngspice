@@ -547,7 +547,7 @@ MIF_INP2A (
             return;
         }
 
-        if(conn_info->has_lower_bound && !fast->conn[i]->is_null) {
+        if(conn_info->has_lower_bound) {
             if(fast->conn[i]->size < conn_info->lower_bound) {
                 LITERR("Too few ports in connection");
                 gc_end();
