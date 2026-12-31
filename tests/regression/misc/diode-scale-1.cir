@@ -15,6 +15,7 @@
 .model d3 d level=3 is=1e-8 jsw=1e-12 cj=1e-3 cjsw=1e-10
 .model d3m d level=3 is=1e-8 jsw=1e-12 cj=1e-3 cjsw=1e-10 area=100 pj=40
 .model d3x d level=3 is=1e-8 jsw=1e-12 cj=1e-3 cjsw=1e-10 xw=2e-6
+.model d1m d is=1e-8 jsw=1e-12 cj=1e-3 cjsw=1e-10 area=100 pj=40
 
 * The diodes with suffix c are biased at 0 V, those with suffix i at 0.6 V
 vb b 0 dc 0.6
@@ -54,6 +55,11 @@ v7c 7c 0 dc 0 ac 1
 d7c 7c 0 d3x w=10 l=10
 v7i b 7i dc 0
 d7i 7i 0 d3x w=10 l=10
+* level 1, area/pj from the model card: w/l have no effect
+v8c 8c 0 dc 0 ac 1
+d8c 8c 0 d1m w=10 l=10
+v8i b 8i dc 0
+d8i 8i 0 d1m w=10 l=10
 * reference current for area=1, pj=0
 vri b ri dc 0
 dri ri 0 d1
@@ -61,8 +67,8 @@ dri ri 0 d1
 .control
 
 * effective area and perimeter
-compose aeff values 100 1e-10 1e-10 1e-12 100 3e-10 1.44e-10
-compose peff values 40 4e-5 4e-5 0 40 1.2e-4 4.8e-5
+compose aeff values 100 1e-10 1e-10 1e-12 100 3e-10 1.44e-10 100
+compose peff values 40 4e-5 4e-5 0 40 1.2e-4 4.8e-5 40
 
 let cgold = aeff * 1e-3 + peff * 1e-10
 let igold = aeff + peff * 1e-4
@@ -70,7 +76,7 @@ let fails = 0
 
 foreach pass 1 2
   ac lin 1 1meg 1meg
-  let const.cres = vector(7)
+  let const.cres = vector(8)
   let const.cres[0] = -imag(i(v1c))/(2*pi*1e6)
   let const.cres[1] = -imag(i(v2c))/(2*pi*1e6)
   let const.cres[2] = -imag(i(v3c))/(2*pi*1e6)
@@ -78,9 +84,10 @@ foreach pass 1 2
   let const.cres[4] = -imag(i(v5c))/(2*pi*1e6)
   let const.cres[5] = -imag(i(v6c))/(2*pi*1e6)
   let const.cres[6] = -imag(i(v7c))/(2*pi*1e6)
+  let const.cres[7] = -imag(i(v8c))/(2*pi*1e6)
 
   op
-  let const.ires = vector(7)
+  let const.ires = vector(8)
   let const.ires[0] = i(v1i)/i(vri)
   let const.ires[1] = i(v2i)/i(vri)
   let const.ires[2] = i(v3i)/i(vri)
@@ -88,6 +95,7 @@ foreach pass 1 2
   let const.ires[4] = i(v5i)/i(vri)
   let const.ires[5] = i(v6i)/i(vri)
   let const.ires[6] = i(v7i)/i(vri)
+  let const.ires[7] = i(v8i)/i(vri)
 
   let const.cerr = vecmax(abs(const.cres/const.cgold - 1))
   let const.ierr = vecmax(abs(const.ires/const.igold - 1))

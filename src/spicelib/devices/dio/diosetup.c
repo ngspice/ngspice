@@ -349,20 +349,11 @@ DIOsetup(SMPmatrix *matrix, GENmodel *inModel, CKTcircuit *ckt, int *states)
         for (here = DIOinstances(model); here != NULL ;
                 here=DIOnextInstance(here)) {
 
-            if(!here->DIOareaGiven) {
-                if((!here->DIOwGiven) && (!here->DIOlGiven))  {
-                    here->DIOarea = model->DIOarea;
-                } else {
-                    here->DIOarea = 1;
-                }
-            }
-            if(!here->DIOpjGiven) {
-                if((!here->DIOwGiven) && (!here->DIOlGiven))  {
-                    here->DIOpj = model->DIOpj;
-                } else {
-                    here->DIOpj = 0;
-                }
-            }
+            /* w and l are used below, if both are given and level=3 */
+            if(!here->DIOareaGiven)
+                here->DIOarea = model->DIOarea;
+            if(!here->DIOpjGiven)
+                here->DIOpj = model->DIOpj;
             if (model->DIOlevel == 6) {
                 /* JUNCAP2 geometry AB = area [m^2], LS = pj [m], LG = pgate [m]:
                    instance value, else value from the model card, else the
