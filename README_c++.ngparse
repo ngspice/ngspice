@@ -1,0 +1,7 @@
+Holger Vogt
+31.12.2026
+
+This is experimental code
+Translation of ngparse from Rust to C++ using Claude Opus 5.6.
+Compiled on Windows 11 with MSVC 2022.
+Largely untested.
