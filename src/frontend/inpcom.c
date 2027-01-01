@@ -560,11 +560,53 @@ static struct card *find_section_definition(struct card *c, char *name)
     return NULL;
 }
 
+/* key of a library file read with no .include expanded inside its sections */
+#define RAW_LIB_SECTION "\001raw"
+
+
+/* TRUE if section `name' in deck c contains an .include line */
+static bool section_has_include(struct card *c, const char *name)
+{
+    c = find_section_definition(c, (char *) name);
+    if (!c)
+        return TRUE;
+    for (c = c->nextcard; c; c = c->nextcard) {
+        if (ciprefix(".endl", c->line))
+            return FALSE;
+        if (ciprefix(".inc", c->line))
+            return TRUE;
+    }
+    return TRUE;
+}
+
+
+/* read library file y_resolved into a new entry of libraries[],
+   expanding .include only in section read_section (all if NULL) */
+static struct library *load_lib(FILE *newfp, const char *yy,
+        const char *key, const char *read_section)
+{
+    struct library *lib = new_lib();
+    struct card *tmpdeck;
+    int cnumber = 1;
+
+    lib->realpath = copy(yy);
+    lib->habitat = ngdirname(yy);
+    lib->section = copy(key);
+    lib->deck = inp_read(newfp, 1 /*dummy*/, lib->habitat, lib->realpath,
+            read_section, FALSE, FALSE, ENCODING_UNKNOWN).cc;
+
+    for (tmpdeck = lib->deck; tmpdeck; tmpdeck = tmpdeck->nextcard)
+        tmpdeck->linenum_orig = cnumber++;
+
+    return lib;
+}
+
+
 static struct library *read_a_lib(const char *y, const char *section, const char *dir_name)
 {
     char *yy, *y_resolved;
 
-    struct library *lib;
+    struct library *lib, *raw;
 
     y_resolved = inp_pathresolve_at(y, dir_name);
 
@@ -596,34 +638,41 @@ static struct library *read_a_lib(const char *y, const char *section, const char
             return NULL;
         }
 
-        /* lib points to a new entry in global lib array
-         * libraries[N_LIBRARIES] */
-        lib = new_lib();
-
-        lib->realpath = copy(yy);
-        lib->habitat = ngdirname(yy);
-        lib->section = copy(section);
-
-        lib->deck =
-            inp_read(newfp, 1 /*dummy*/, lib->habitat, lib->realpath, lib->section, FALSE, FALSE, ENCODING_UNKNOWN).cc;
-
-        /* the section may be defined in a file that the library includes */
-        if (!find_section_definition(lib->deck, lib->section)) {
-            line_free_x(lib->deck, TRUE);
+        /* Read each library file once, with no .include expanded inside its
+           sections, and share this deck among all sections that contain no
+           .include. A section with .include lines gets its own read, with
+           only its own .include lines expanded. */
+        raw = find_lib(yy, RAW_LIB_SECTION);
+        if (!raw) {
+            raw = load_lib(newfp, yy, RAW_LIB_SECTION, RAW_LIB_SECTION);
             rewind(newfp);
-            lib->deck =
-                inp_read(newfp, 1 /*dummy*/, lib->habitat, lib->realpath, NULL, FALSE, FALSE, ENCODING_UNKNOWN).cc;
-            if (find_section_definition(lib->deck, lib->section))
-                fprintf(cp_err,
-                        "Warning: section %s is defined in a file that library %s includes;\n"
-                        "    .LIB (manual chapt. 2.10) expects it in the library file itself\n",
-                        section, y);
         }
 
-        struct card* tmpdeck;
-        int cnumber = 1;
-        for (tmpdeck = lib->deck; tmpdeck; tmpdeck = tmpdeck->nextcard)
-            tmpdeck->linenum_orig = cnumber++;
+        if (find_section_definition(raw->deck, (char *) section) &&
+                !section_has_include(raw->deck, section)) {
+            lib = raw;
+        }
+        else {
+            lib = load_lib(newfp, yy, section, section);
+
+            /* the section may be defined in a file that the library includes */
+            if (!find_section_definition(lib->deck, lib->section)) {
+                line_free_x(lib->deck, TRUE);
+                rewind(newfp);
+                lib->deck =
+                    inp_read(newfp, 1 /*dummy*/, lib->habitat, lib->realpath, NULL, FALSE, FALSE, ENCODING_UNKNOWN).cc;
+                if (find_section_definition(lib->deck, lib->section))
+                    fprintf(cp_err,
+                            "Warning: section %s is defined in a file that library %s includes;\n"
+                            "    .LIB (manual chapt. 2.10) expects it in the library file itself\n",
+                            section, y);
+
+                struct card *tmpdeck;
+                int cnumber = 1;
+                for (tmpdeck = lib->deck; tmpdeck; tmpdeck = tmpdeck->nextcard)
+                    tmpdeck->linenum_orig = cnumber++;
+            }
+        }
 
         fclose(newfp);
     }
