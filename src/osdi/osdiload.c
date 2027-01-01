@@ -245,6 +245,17 @@ static double osdi_cross_time(double t0, double v0,
 }
 
 /* At an accepted timepoint: retire the fired event, queue timer requests, latch cross history. */
+/* Insert an event into the time-ordered queue, which fires only its head. */
+static void osdi_queue_insert(OsdiExtraInstData *extra, const OsdiEventRequest *ev) {
+  uint32_t j = 0;
+  while (j < extra->scheduled_count && extra->scheduled_events[j].at_time <= ev->at_time)
+    j++;
+  for (uint32_t k = extra->scheduled_count; k > j; k--)
+    extra->scheduled_events[k] = extra->scheduled_events[k - 1];
+  extra->scheduled_events[j] = *ev;
+  extra->scheduled_count++;
+}
+
 static void osdi_event_accept(OsdiExtraInstData *extra, const OsdiDescriptor *descr,
                               double t) {
   if (extra->fired_queue && extra->scheduled_count > 0) {
@@ -256,15 +267,17 @@ static void osdi_event_accept(OsdiExtraInstData *extra, const OsdiDescriptor *de
 
   for (uint32_t i = 0; i < descr->num_event_slots && extra->pending_events_arr; i++) {
     OsdiEventRequest *req = &extra->pending_events_arr[i];
-    if (req->at_time > t && extra->scheduled_count < descr->num_event_slots) {
-      uint32_t j = 0;
-      while (j < extra->scheduled_count && extra->scheduled_events[j].at_time < req->at_time)
-        j++;
-      for (uint32_t k = extra->scheduled_count; k > j; k--)
-        extra->scheduled_events[k] = extra->scheduled_events[k - 1];
-      extra->scheduled_events[j] = *req;
-      extra->scheduled_count++;
+    /* A new request for an event replaces the one already queued for it. */
+    if (req->kind != 0) {
+      uint32_t kept = 0;
+      for (uint32_t k = 0; k < extra->scheduled_count; k++)
+        if (extra->scheduled_events[k].event_id != req->event_id ||
+            extra->scheduled_events[k].kind != req->kind)
+          extra->scheduled_events[kept++] = extra->scheduled_events[k];
+      extra->scheduled_count = kept;
     }
+    if (req->at_time > t && extra->scheduled_count < descr->num_event_slots)
+      osdi_queue_insert(extra, req);
     req->at_time = 0.0;
     req->event_id = 0;
     req->kind = 0;
@@ -280,12 +293,12 @@ static void osdi_event_accept(OsdiExtraInstData *extra, const OsdiDescriptor *de
     if (extra->cross_init && extra->prev_eval_time >= 0.0 && (int32_t)i != extra->fired_cross &&
         osdi_cross_flipped(meta->direction, prev_val, curr_val) &&
         extra->scheduled_count < descr->num_event_slots) {
-      extra->scheduled_events[extra->scheduled_count].at_time = osdi_cross_time(
-          extra->prev2_eval_time, extra->prev2_cross_expr_arr[i],
-          extra->prev_eval_time, prev_val, t, curr_val);
-      extra->scheduled_events[extra->scheduled_count].event_id = meta->event_id;
-      extra->scheduled_events[extra->scheduled_count].kind = OSDI_EVENT_KIND_CROSS;
-      extra->scheduled_count++;
+      OsdiEventRequest ev;
+      ev.at_time = osdi_cross_time(extra->prev2_eval_time, extra->prev2_cross_expr_arr[i],
+                                   extra->prev_eval_time, prev_val, t, curr_val);
+      ev.event_id = meta->event_id;
+      ev.kind = OSDI_EVENT_KIND_CROSS;
+      osdi_queue_insert(extra, &ev);
     }
     extra->prev2_cross_expr_arr[i] = prev_val;
     extra->prev_cross_expr_arr[i] = curr_val;
@@ -357,7 +370,17 @@ static void sanitize_jacobian(CKTcircuit *ckt, void *inst,
   double **jptr =
       (double **)(((char *)inst) + descr->jacobian_ptr_resist_offset);
   bool is_tran = (ckt->CKTmode & MODETRAN) != 0;
+  uint32_t *node_mapping =
+      (uint32_t *)(((char *)inst) + descr->node_mapping_offset);
   for (uint32_t i = 0; i < descr->num_jacobian_entries; i++) {
+    /* An entry in the row or column of ground (a node collapsed into
+       it, such as the thermal node with self-heating off) is not part
+       of the matrix: its pointer is the sparse package's trash slot,
+       which every such entry of every device adds into.  What it holds
+       says nothing about this device. */
+    if (node_mapping[descr->jacobian_entries[i].nodes.node_1] == 0 ||
+        node_mapping[descr->jacobian_entries[i].nodes.node_2] == 0)
+      continue;
     bool is_diag = (descr->jacobian_entries[i].nodes.node_1 ==
                     descr->jacobian_entries[i].nodes.node_2);
     /* During transient, load_jacobian_tran folds the reactive Jacobian into
