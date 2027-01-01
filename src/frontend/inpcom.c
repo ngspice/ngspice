@@ -422,7 +422,7 @@ static int is_cider_model(char *buf)
 
     return is_special_model(buf, models);
 }
-#endif
+#endif /* CIDER */
 #ifdef XSPICE
 static int is_xspice_model(char* buf)
 {
@@ -1528,7 +1528,7 @@ static struct inp_read_t inp_read(FILE* fp, int call_depth, const char* dir_name
         /* now handle old style .lib entries */
         /* new style .lib entries handling is in expand_section_references()
          */
-        if (ciprefix(".lib", buffer))
+        if (ciprefix(".lib", buffer)) {
             if (newcompat.lt || newcompat.ps) {
                 /* In lt or ps there is no library section definition defined,
                  * so .lib is interpreted as old style .lib <file name> (no lib
@@ -1538,6 +1538,11 @@ static struct inp_read_t inp_read(FILE* fp, int call_depth, const char* dir_name
                 fprintf(cp_err, "  File included as:   .inc %s\n", s);
                 memcpy(buffer, ".inc", 4);
             }
+            else {
+                /* strip end-of-line comments */
+                inp_stripcomments_line(buffer, FALSE, TRUE);
+            }
+        }
 
         if (lib_section) {
             if (is_section_definition(buffer, NULL))
